@@ -78,6 +78,11 @@ export interface Lesson {
   practices: Practice[]
   /** sample content for design and testing, not yet reviewed: the app marks it */
   draft?: boolean
+  /** the bundled sample (saodat.ts): placeholder text and times for design and testing; the pipeline never writes it.
+   *  A published lesson's text is always the author's reviewed transcript; its `draft` is about questions and practices */
+  sample?: boolean
+  /** set by the app (content/load.ts), never in a content file: listed in the course but not ready yet ("Tez orada") */
+  soon?: boolean
 }
 
 export interface Course {

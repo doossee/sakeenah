@@ -28,9 +28,20 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,woff2}'],
-        // lesson audio is cached when the user downloads a lesson (see lib/offline.ts), not on install
+        // course content (content/<course>/*.json, written by the pipeline's publish) is small and precached too:
+        // after the first visit the app starts offline with the published lessons, not the bundled fallback
+        globPatterns: ['**/*.{js,css,html,svg,woff2}', 'content/**/*.json'],
+        // lesson audio is cached when the user downloads a lesson (see lib/offline.ts), not on install, and never here
         navigateFallback: 'index.html',
+        // content files the precache does not hold (none in a normal build): from the cache at once, refreshed in the
+        // background. Precached content is updated with the service worker, i.e. on the start after a deploy
+        runtimeCaching: [
+          {
+            urlPattern: ({ url, sameOrigin }) => sameOrigin && /\/content\/[^/]+\/[^/]+\.json$/.test(url.pathname),
+            handler: 'StaleWhileRevalidate',
+            options: { cacheName: 'sakeenah-content-v1', cacheableResponse: { statuses: [200] }, expiration: { maxEntries: 400 } },
+          },
+        ],
       },
     }),
   ],

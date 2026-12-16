@@ -6,9 +6,11 @@ import '@fontsource/nunito/latin-800.css'
 import '@fontsource/amiri/arabic-400.css'
 import './theme.css'
 import { App } from './App'
+import { startContent } from './lib/content'
 import { syncFromCloud } from './lib/store'
 import { initTelegram } from './lib/telegram'
 
+startContent()
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />

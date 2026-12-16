@@ -70,6 +70,7 @@ const lessons = PLAYLIST.map(([title, duration], i) => lesson(i + 1, title, dura
 // Sample content for lesson 2 so every screen can be seen and tested. Times and the transcript are placeholders.
 const sample = lessons[1]!
 sample.draft = true
+sample.sample = true
 sample.steps = [
   { id: 'saodat-02-q1', start: 0, end: 316, questions: [] },
   {

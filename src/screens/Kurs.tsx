@@ -6,9 +6,10 @@ import { href } from '../lib/router'
 import { Icon } from '../components/Icon'
 import { TabBar } from '../components/TabBar'
 
-/** The lesson to continue: the first one with an unfinished step. */
+/** The lesson to continue: the first one with an unfinished step, among those ready to listen to when there are such. */
 export function current(course: Course, s: State): { lesson: Lesson; stepIndex: number } {
-  for (const lesson of course.lessons) {
+  const open = course.lessons.filter((l) => !l.soon)
+  for (const lesson of [...open, ...course.lessons]) {
     const done = s.lessons[lesson.id]?.done ?? []
     const i = lesson.steps.findIndex((st) => !done.includes(st.id))
     if (i >= 0) return { lesson, stepIndex: i }
@@ -114,7 +115,7 @@ export function Kurs({ course, s }: { course: Course; s: State }) {
                   </span>
                   <span className="stack grow" style={{ gap: 0 }}>
                     <span className={`small ${now ? 'gold' : ''}`} style={done ? { color: 'var(--teal-dark)' } : undefined}>
-                      {label.length > 1 ? label[0] : 'Dars'} · {done ? 'tugatildi' : now ? `hozir · ${stepIndex + 1} / ${l.steps.length} qadam` : mmss(l.duration)}
+                      {label.length > 1 ? label[0] : 'Dars'} · {done ? 'tugatildi' : now ? `hozir · ${stepIndex + 1} / ${l.steps.length} qadam` : l.soon ? 'tez orada' : mmss(l.duration)}
                     </span>
                     <span style={{ fontWeight: 800 }}>{label.length > 1 ? label.slice(1).join(': ') : l.title}</span>
                   </span>
