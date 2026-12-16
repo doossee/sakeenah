@@ -31,8 +31,13 @@ npm test           # логика прогресса, повторения, се
 npm run build      # dist/ — статические файлы для любого хостинга
 ```
 
+## Где работает
+
+- Сайт и Mini App: **https://doossee.github.io/sakeenah/**. Его публикует `.github/workflows/pages.yml` при каждом изменении в `main`.
+  Один раз нужно включить: Settings → Pages → Source: **GitHub Actions**.
+- В Telegram его открывает кнопка «Darslar» в меню личного бота (настраивается в репозитории `obsidian`, `.bot/tgbot.py`).
+
 ## Дальше
 
 - звук уроков (очищенный) и расшифровки из конвейера распознавания;
 - страница проверки текстов для автора;
-- хостинг (GitHub Pages, Cloudflare Pages) и подключение к боту как Mini App.
