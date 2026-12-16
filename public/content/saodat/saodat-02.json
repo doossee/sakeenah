@@ -1,0 +1,102 @@
+{
+ "id": "saodat-02",
+ "n": 2,
+ "title": "1-sabab: Fikr qil, shukr qil",
+ "duration": 948,
+ "steps": [
+  {
+   "id": "saodat-02-q1",
+   "start": 0,
+   "end": 316,
+   "questions": []
+  },
+  {
+   "id": "saodat-02-q2",
+   "start": 316,
+   "end": 632,
+   "questions": [
+    {
+     "kind": "choice",
+     "id": "saodat-02-q2-1",
+     "prompt": "Ibrohim surasining 7-oyatida shukr qilganlarga nima va'da qilingan?",
+     "options": [
+      "Ne'mat ziyoda qilinadi",
+      "Gunohlari kechiriladi",
+      "Jannat va'da qilinadi"
+     ],
+     "answer": 0,
+     "explain": "«Qasamki, agar shukr qilsangiz, albatta, sizga ziyoda qilurman. Agar kufr keltirsangiz, albatta, azobim shiddatlidir»",
+     "explainSource": "Ibrohim surasi, 7-oyat · Muhammad Sodiq Muhammad Yusuf tarjimasi",
+     "at": 460
+    }
+   ]
+  },
+  {
+   "id": "saodat-02-q3",
+   "start": 632,
+   "end": 948,
+   "questions": []
+  }
+ ],
+ "transcript": [
+  {
+   "t": 316,
+   "text": "[Dars matni — domlaning so'zlari shu yerda, hozirgi ibora ajratib ko'rsatiladi]"
+  },
+  {
+   "t": 352,
+   "text": "[Dars matni — domlaning so'zlari shu yerda, hozirgi ibora ajratib ko'rsatiladi]"
+  },
+  {
+   "t": 398,
+   "text": "[Dars matni — domlaning so'zlari shu yerda, hozirgi ibora ajratib ko'rsatiladi]"
+  },
+  {
+   "t": 430,
+   "text": "[Dars matni — domlaning so'zlari shu yerda, hozirgi ibora ajratib ko'rsatiladi]"
+  },
+  {
+   "t": 460,
+   "text": "[Dars matni — domlaning so'zlari shu yerda, hozirgi ibora ajratib ko'rsatiladi]"
+  },
+  {
+   "t": 505,
+   "text": "[Dars matni — domlaning so'zlari shu yerda, hozirgi ibora ajratib ko'rsatiladi]"
+  },
+  {
+   "t": 548,
+   "text": "[Dars matni — domlaning so'zlari shu yerda, hozirgi ibora ajratib ko'rsatiladi]"
+  },
+  {
+   "t": 590,
+   "text": "[Dars matni — domlaning so'zlari shu yerda, hozirgi ibora ajratib ko'rsatiladi]"
+  }
+ ],
+ "quotes": [
+  {
+   "kind": "ayah",
+   "at": 460,
+   "arabic": "لَئِنْ شَكَرْتُمْ لَأَزِيدَنَّكُمْ",
+   "meaningShort": "«Qasamki, agar shukr qilsangiz, albatta, sizga ziyoda qilurman…»",
+   "meaning": "«Qasamki, agar shukr qilsangiz, albatta, sizga ziyoda qilurman…»",
+   "source": "Ibrohim surasi, 7-oyat",
+   "translator": "Muhammad Sodiq Muhammad Yusuf tarjimasi"
+  }
+ ],
+ "practices": [
+  {
+   "id": "saodat-02-a1",
+   "text": "Har kuni 3 ta ne'mat uchun shukr qilaman"
+  },
+  {
+   "id": "saodat-02-a2",
+   "text": "Ovqatdan keyin «Alhamdulillah» deyman"
+  },
+  {
+   "id": "saodat-02-a3",
+   "text": "Bir kishiga yaxshiligi uchun rahmat aytaman"
+  }
+ ],
+ "draft": true,
+ "sample": true
+}

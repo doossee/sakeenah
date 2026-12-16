@@ -1,0 +1,78 @@
+name: Pages
+# Publishes the app at https://doossee.github.io/sakeenah/ on every push to main.
+# Needs Settings → Pages → Source: "GitHub Actions" (once).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - run: npm run build
+      # Lesson audio is not in git: the pipeline (obsidian/.bot/asr, course.sh publish) uploads it as assets of the
+      # release "audio-<course>"; here it goes into dist/audio/, where content/<course>/index.json points ("audio/<id>.mp3").
+      - name: Lesson audio from the releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          mkdir -p dist/audio
+          for dir in public/content/*/; do
+            [ -f "$dir/index.json" ] || continue
+            course=$(basename "$dir")
+            tag="audio-$course"
+            # the audio files this course's content points at inside the site ("audio/<id>.mp3"; full URLs are elsewhere)
+            need=$(node -e 'const fs = require("fs"), d = process.argv[1]
+              const files = fs.readdirSync(d).filter((f) => f.endsWith(".json")).map((f) => JSON.parse(fs.readFileSync(d + f, "utf8")))
+              const paths = files.flatMap((x) => [x.audio, ...(x.lessons || []).map((l) => l.audio)])
+              console.log([...new Set(paths.filter((p) => typeof p === "string" && p.startsWith("audio/")))].join("\n"))' "$dir")
+            if [ -z "$need" ]; then
+              echo "::notice::$course: no lesson audio in its content yet."
+              continue
+            fi
+            if ! out=$(gh release view "$tag" --repo "$REPO" --json tagName 2>&1); then
+              if echo "$out" | grep -qiE 'not found|HTTP 404'; then
+                echo "::error::$course: the content points at lesson audio, but there is no release $tag (course.sh publish uploads it)."
+              else
+                echo "::error::$course: could not read release $tag: $out"
+              fi
+              exit 1
+            fi
+            gh release download "$tag" --repo "$REPO" --dir dist/audio --pattern '*.mp3' --clobber \
+              || echo "::warning::$course: release $tag has no mp3 assets."
+            missing=$(for p in $need; do [ -f "dist/$p" ] || echo "$p"; done)
+            if [ -n "$missing" ]; then
+              echo "::error::$course: audio missing from release $tag:" $missing
+              exit 1
+            fi
+          done
+          echo "Lesson audio: $(find dist/audio -name '*.mp3' | wc -l) files, $(du -sh dist/audio | cut -f1)"
+          echo "Site: $(du -sh dist | cut -f1) (GitHub Pages allows 1 GB)"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

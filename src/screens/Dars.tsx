@@ -10,6 +10,32 @@ import { Icon } from '../components/Icon'
 
 const SPEEDS = [1, 1.25, 1.5, 0.75]
 
+/** A lesson listed in the course but not prepared yet: a calm note instead of an empty player. */
+export function Soon({ lesson }: { lesson: Lesson }) {
+  return (
+    <div className="screen">
+      <main className="screen-body">
+        <div className="row between">
+          <a className="icon-btn" href={href({ name: 'kurs' })} aria-label="Orqaga"><Icon name="back" /></a>
+          <span className="meta grow">Saodatning sabablari</span>
+        </div>
+        <h1 style={{ fontSize: 24 }}>{lesson.title}</h1>
+        <section className="card stack" style={{ gap: 10 }} aria-label="Tez orada">
+          <span className="icon-dot accent" aria-hidden="true"><Icon name="sprout" size={22} strokeWidth={1.9} /></span>
+          <h2>Tez orada</h2>
+          <p className="meta" style={{ margin: 0 }}>
+            Bu dars hali tayyorlanmoqda: ovozi va matni tekshirilmoqda. Tayyor bo‘lgach, shu yerda ochiladi.
+          </p>
+          <span className="small">Dars · {mmss(lesson.duration)}</span>
+        </section>
+      </main>
+      <div className="screen-foot">
+        <a className="btn" href={href({ name: 'kurs' })}>Darslar yo‘liga qaytish</a>
+      </div>
+    </div>
+  )
+}
+
 export function Dars({ lesson, s, stepId, at }: { lesson: Lesson; s: State; stepId?: string; at?: number }) {
   const done = s.lessons[lesson.id]?.done ?? []
   // which part: the one asked for; else the one holding the asked time (a saved moment); else the first unfinished
@@ -145,7 +171,10 @@ export function Dars({ lesson, s, stepId, at }: { lesson: Lesson; s: State; step
               </button>)}
         </div>
         <h1 style={{ fontSize: 24 }}>{lesson.title}</h1>
-        {lesson.draft && <span className="draft-badge">Namuna: dars matni hali tayyor emas</span>}
+        {lesson.sample
+          ? <span className="draft-badge">Namuna: dars matni hali tayyor emas</span>
+          : lesson.draft && (lesson.practices.length > 0 || lesson.steps.some((st) => st.questions.length > 0))
+            && <span className="draft-badge">Namuna: savollar va amallar hali tekshirilmagan</span>}
 
         <div className={`row parts${lesson.steps.length > 4 ? ' many' : ''}`} aria-label="Qismlar">
           {lesson.steps.map((st, i) => (

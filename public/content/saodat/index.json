@@ -1,0 +1,265 @@
+{
+ "schema": 1,
+ "id": "saodat",
+ "title": "Saodatning sabablari",
+ "author": "Abdulloh domla",
+ "source": "Ilmnuri",
+ "lessons": [
+  {
+   "id": "saodat-01",
+   "n": 1,
+   "title": "Muqaddima: Saodatning sabablari",
+   "duration": 637,
+   "ready": false,
+   "audio": null
+  },
+  {
+   "id": "saodat-02",
+   "n": 2,
+   "title": "1-sabab: Fikr qil, shukr qil",
+   "duration": 948,
+   "ready": true,
+   "audio": null
+  },
+  {
+   "id": "saodat-03",
+   "n": 3,
+   "title": "2-sabab: O'tkan kun o'tdi ketdi",
+   "duration": 662,
+   "ready": false,
+   "audio": null
+  },
+  {
+   "id": "saodat-04",
+   "n": 4,
+   "title": "3-sabab: Sening kuning bugundir",
+   "duration": 719,
+   "ready": false,
+   "audio": null
+  },
+  {
+   "id": "saodat-05",
+   "n": 5,
+   "title": "4-sabab: Kelajakni qo'yib tur",
+   "duration": 1107,
+   "ready": false,
+   "audio": null
+  },
+  {
+   "id": "saodat-06",
+   "n": 6,
+   "title": "5-sabab: Noxaq tanqidga munosabat",
+   "duration": 1278,
+   "ready": false,
+   "audio": null
+  },
+  {
+   "id": "saodat-07",
+   "n": 7,
+   "title": "6-sabab: Birovdan shukrni kutma",
+   "duration": 983,
+   "ready": false,
+   "audio": null
+  },
+  {
+   "id": "saodat-08",
+   "n": 8,
+   "title": "7-sabab: Boshqalarga yaxshilik qilish",
+   "duration": 1372,
+   "ready": false,
+   "audio": null
+  },
+  {
+   "id": "saodat-09",
+   "n": 9,
+   "title": "8-sabab: Bekorchilikdan qutulgin",
+   "duration": 1215,
+   "ready": false,
+   "audio": null
+  },
+  {
+   "id": "saodat-10",
+   "n": 10,
+   "title": "9-sabab: Immo' taqlidchi bo'lma",
+   "duration": 1306,
+   "ready": false,
+   "audio": null
+  },
+  {
+   "id": "saodat-11",
+   "n": 11,
+   "title": "10-sabab: Qazoi qadarga iymon",
+   "duration": 1688,
+   "ready": false,
+   "audio": null
+  },
+  {
+   "id": "saodat-12",
+   "n": 12,
+   "title": "11-sabab: Albatta har bir mashaqqatdan keyin yengillik ham bor",
+   "duration": 1054,
+   "ready": false,
+   "audio": null
+  },
+  {
+   "id": "saodat-13",
+   "n": 13,
+   "title": "12-sabab: Taxir limondan shirin ichimlik tayyorlab ol",
+   "duration": 884,
+   "ready": false,
+   "audio": null
+  },
+  {
+   "id": "saodat-14",
+   "n": 14,
+   "title": "13-sabab: Muztorning duosini kim qabul qiladi?",
+   "duration": 1074,
+   "ready": false,
+   "audio": null
+  },
+  {
+   "id": "saodat-15",
+   "n": 15,
+   "title": "14-sabab: Seni uying sig'dirsin!",
+   "duration": 995,
+   "ready": false,
+   "audio": null
+  },
+  {
+   "id": "saodat-16",
+   "n": 16,
+   "title": "15-sabab: Evaz Allohdan",
+   "duration": 833,
+   "ready": false,
+   "audio": null
+  },
+  {
+   "id": "saodat-17",
+   "n": 17,
+   "title": "16-sabab: Iymon hayot demakdir",
+   "duration": 1355,
+   "ready": false,
+   "audio": null
+  },
+  {
+   "id": "saodat-18",
+   "n": 18,
+   "title": "17-sabab: Asalni ol, idishini sindirma",
+   "duration": 1073,
+   "ready": false,
+   "audio": null
+  },
+  {
+   "id": "saodat-19",
+   "n": 19,
+   "title": "18-sabab: Ogoh bo'ling, qalblar Allohning zikri bilan orom olur",
+   "duration": 1796,
+   "ready": false,
+   "audio": null
+  },
+  {
+   "id": "saodat-20",
+   "n": 20,
+   "title": "19-sabab: Hasad qilma",
+   "duration": 1141,
+   "ready": false,
+   "audio": null
+  },
+  {
+   "id": "saodat-21",
+   "n": 21,
+   "title": "20-sabab: Hayotni boricha qabul qil",
+   "duration": 1274,
+   "ready": false,
+   "audio": null
+  },
+  {
+   "id": "saodat-22",
+   "n": 22,
+   "title": "21-sabab: Namozga shoshil",
+   "duration": 1042,
+   "ready": false,
+   "audio": null
+  },
+  {
+   "id": "saodat-23",
+   "n": 23,
+   "title": "22-sabab: Balolangan kishilar xolidan xabar ol",
+   "duration": 990,
+   "ready": false,
+   "audio": null
+  },
+  {
+   "id": "saodat-24",
+   "n": 24,
+   "title": "23-sabab: Yerda sayru sayohat qiling",
+   "duration": 987,
+   "ready": false,
+   "audio": null
+  },
+  {
+   "id": "saodat-25",
+   "n": 25,
+   "title": "24-sabab: Chiroyli sabr",
+   "duration": 1059,
+   "ready": false,
+   "audio": null
+  },
+  {
+   "id": "saodat-26",
+   "n": 26,
+   "title": "25-sabab: Yer kurrasini ko'tarib olma",
+   "duration": 1182,
+   "ready": false,
+   "audio": null
+  },
+  {
+   "id": "saodat-27",
+   "n": 27,
+   "title": "26-sabab: Arzimagan narsalar sizni sindirmasin",
+   "duration": 1535,
+   "ready": false,
+   "audio": null
+  },
+  {
+   "id": "saodat-28",
+   "n": 28,
+   "title": "27-sabab: O'zingga jannatni eslat",
+   "duration": 1218,
+   "ready": false,
+   "audio": null
+  },
+  {
+   "id": "saodat-29",
+   "n": 29,
+   "title": "28-sabab: Hasbunallohu va ne'mal vakil",
+   "duration": 1908,
+   "ready": false,
+   "audio": null
+  },
+  {
+   "id": "saodat-30",
+   "n": 30,
+   "title": "29-sabab: Sizlarni vasatiy millat qildik",
+   "duration": 1069,
+   "ready": false,
+   "audio": null
+  },
+  {
+   "id": "saodat-31",
+   "n": 31,
+   "title": "30-sabab: Uni o'zi o'ylamagan joydan rizqlantirur",
+   "duration": 2002,
+   "ready": false,
+   "audio": null
+  },
+  {
+   "id": "saodat-32",
+   "n": 32,
+   "title": "Xulosa: Rozilik saodatdir",
+   "duration": 2297,
+   "ready": false,
+   "audio": null
+  }
+ ]
+}
