@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  addDays, answer, checkin, dueCards, empty, finishStep, makePlan, mmss, pendingCheckin, review, revive, saveMoment,
-  streak, togglePause,
+  addDays, answer, checkin, dueCards, empty, finishStep, isPaused, makePlan, merge, mmss, pendingCheckin, review, revive,
+  saveMoment, streak, togglePause, writeNote,
 } from '../src/lib/core'
 import { href, parse } from '../src/lib/router'
 
@@ -49,6 +49,13 @@ describe('streak', () => {
     expect(streak(s, '2026-12-16')).toBe(3)
     expect(streak(s, '2026-12-17')).toBe(0)
   })
+  it('undoes a pause started the same day', () => {
+    let s = togglePause(empty(), '2026-12-16')
+    expect(isPaused(s, '2026-12-16')).toBe(true)
+    s = togglePause(s, '2026-12-16')
+    expect(s.pauses).toEqual([])
+    expect(isPaused(s, '2026-12-16')).toBe(false)
+  })
   it('keeps the streak across a pause', () => {
     let s = empty()
     s = finishStep(s, 'l', 'a', '2026-12-10')
@@ -88,6 +95,29 @@ describe('progress', () => {
   })
 })
 
+describe('merge (this device + cloud)', () => {
+  it('loses nothing done on either copy', () => {
+    let phone = finishStep(empty(), 'l1', 's1', '2026-12-10')
+    phone = answer(phone, 'q1', true, '2026-12-10')
+    phone = writeNote(phone, '2026-12-10', 'private')
+    let cloud = finishStep(empty(), 'l1', 's2', '2026-12-12')
+    cloud = finishStep(cloud, 'l2', 's1', '2026-12-12')
+    cloud = saveMoment(cloud, 'l2', 40)
+    const m = merge(phone, cloud)
+    expect(m.lessons.l1!.done.sort()).toEqual(['s1', 's2'])
+    expect(m.lessons.l2!.done).toEqual(['s1'])
+    expect(m.days).toEqual(['2026-12-10', '2026-12-12'])
+    expect(m.cards.q1).toBeDefined()
+    expect(m.saved).toHaveLength(1)
+    expect(m.notes).toEqual({ '2026-12-10': 'private' })
+  })
+  it('an empty new device does not wipe the cloud', () => {
+    const cloud = finishStep(empty(), 'l1', 's1', '2026-12-12')
+    const fresh = { ...empty(), updated: Date.now() + 1000, lessons: { l1: { done: [], pos: 12 } } }
+    expect(merge(fresh, cloud).lessons.l1!.done).toEqual(['s1'])
+  })
+})
+
 describe('routes', () => {
   it('round-trips every route', () => {
     for (const r of [
@@ -95,6 +125,9 @@ describe('routes', () => {
       { name: 'savol', lessonId: 'saodat-02', step: 'saodat-02-q2' }, { name: 'amal', lessonId: 'saodat-02' },
       { name: 'takrorlash' }, { name: 'profil' },
     ] as const) expect(parse(href(r))).toEqual({ ...r, ...(r.name === 'dars' ? {} : {}) })
+  })
+  it('ignores a malformed time', () => {
+    expect(parse('#/dars/x?t=abc')).toEqual({ name: 'dars', lessonId: 'x', step: undefined, t: undefined })
   })
   it('falls back to the course for unknown paths', () => {
     expect(parse('#/nope')).toEqual({ name: 'kurs' })

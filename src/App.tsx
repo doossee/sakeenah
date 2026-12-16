@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useLayoutEffect } from 'react'
 import { SAODAT } from './content/saodat'
 import { go, useRoute } from './lib/router'
 import { useStore } from './lib/store'
@@ -16,7 +16,7 @@ export function App() {
   const route = useRoute()
   const s = useStore()
   const tab = ['kurs', 'takrorlash', 'amal', 'profil'].includes(route.name)
-  useEffect(() => {
+  useLayoutEffect(() => {
     setBack(tab ? undefined : () => go({ name: 'kurs' }))
     window.scrollTo(0, 0)
   }, [route.name, tab])

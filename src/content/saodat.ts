@@ -84,6 +84,7 @@ sample.steps = [
         options: ["Ne'mat ziyoda qilinadi", 'Gunohlari kechiriladi', "Jannat va'da qilinadi"],
         answer: 0,
         explain: IBROHIM_7.meaning,
+        explainSource: `${IBROHIM_7.source} · ${IBROHIM_7.translator}`,
         at: 460,
       },
     ],

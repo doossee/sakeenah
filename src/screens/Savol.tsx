@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ChoiceQuestion, Lesson, OrderQuestion, Question } from '../content/types'
 import { answer, dayKey } from '../lib/core'
 import { go, href } from '../lib/router'
@@ -78,10 +78,23 @@ export function Savol({ lesson, stepId }: { lesson: Lesson; stepId: string }) {
   const qs: Question[] = step?.questions ?? []
   const [i, setI] = useState(0)
   const [answered, setAnswered] = useState(false)
+  const [result, setResult] = useState('')
+  const izoh = useRef<HTMLElement>(null)
+  const nextBtn = useRef<HTMLButtonElement>(null)
   const q = qs[i]
+  // after answering, take keyboard and screen-reader focus to the explanation (the options are disabled then)
+  useEffect(() => {
+    if (answered) (izoh.current ?? nextBtn.current)?.focus()
+  }, [answered, i])
+  const onDone = (good: boolean) => {
+    if (!q) return
+    setAnswered(true)
+    setResult(good ? 'To‘g‘ri' : q.kind === 'choice' ? `Noto‘g‘ri. To‘g‘ri javob: ${q.options[q.answer]}` : 'Noto‘g‘ri tartib')
+    update((s) => answer(s, q.id, good, dayKey()))
+  }
   const total = qs.length
   const next = () => {
-    if (i + 1 < total) { setI(i + 1); setAnswered(false); return }
+    if (i + 1 < total) { setI(i + 1); setAnswered(false); setResult(''); return }
     const nextStep = lesson.steps[stepIndex + 1]
     go(nextStep ? { name: 'dars', lessonId: lesson.id, step: nextStep.id } : { name: 'amal', lessonId: lesson.id })
   }
@@ -97,14 +110,15 @@ export function Savol({ lesson, stepId }: { lesson: Lesson; stepId: string }) {
           <span className="small" style={{ color: 'var(--teal-dark)' }}>{i + 1} / {total}</span>
         </div>
         <span className="small" style={{ color: 'var(--teal-dark)' }}>O‘zingizni tekshiring · {lesson.title.split(':')[0]}, {stepIndex + 1}-qism</span>
+        {lesson.draft && <span className="draft-badge">Namuna: hali tekshirilmagan</span>}
         <h1 style={{ fontSize: 22 }}>{q.prompt}</h1>
-        {q.kind === 'choice'
-          ? <Choice key={q.id} q={q} onDone={(good) => { setAnswered(true); update((s) => answer(s, q.id, good, dayKey())) }} />
-          : <Order key={q.id} q={q} onDone={(good) => { setAnswered(true); update((s) => answer(s, q.id, good, dayKey())) }} />}
+        {q.kind === 'choice' ? <Choice key={q.id} q={q} onDone={onDone} /> : <Order key={q.id} q={q} onDone={onDone} />}
+        <p className="sr-only" role="status">{result}</p>
         {answered && (q.explain || q.at !== undefined) && (
-          <section className="card stack" style={{ gap: 10 }}>
+          <section className="card stack" style={{ gap: 10 }} ref={izoh} tabIndex={-1} aria-label="Izoh">
             <span className="row small" style={{ color: 'var(--teal-dark)' }}><Icon name="book" size={18} />Izoh</span>
             {q.explain && <p style={{ margin: 0, fontWeight: 600, lineHeight: '22px' }}>{q.explain}</p>}
+            {q.explainSource && <p className="small" style={{ margin: 0 }}>{q.explainSource}</p>}
             {q.at !== undefined && (
               <a className="btn light" href={href({ name: 'dars', lessonId: lesson.id, step: step.id, t: q.at })}>
                 <Icon name="play" size={18} filled />Darsdagi joyni tinglash
@@ -114,7 +128,7 @@ export function Savol({ lesson, stepId }: { lesson: Lesson; stepId: string }) {
         )}
       </main>
       <div className="screen-foot">
-        <button type="button" className="btn" onClick={next} disabled={!answered}>Davom etish</button>
+        <button type="button" className="btn" ref={nextBtn} onClick={next} disabled={!answered}>Davom etish</button>
       </div>
     </div>
   )

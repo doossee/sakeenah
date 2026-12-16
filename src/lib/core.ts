@@ -129,8 +129,9 @@ export function pendingCheckin(s: State, today: string): string | undefined {
 export function togglePause(s: State, today: string): State {
   const open = s.pauses.findIndex((p) => !p.to)
   const pauses = [...s.pauses]
-  if (open >= 0) pauses[open] = { from: pauses[open]!.from, to: addDays(today, -1) < pauses[open]!.from ? pauses[open]!.from : addDays(today, -1) }
-  else pauses.push({ from: today })
+  if (open < 0) pauses.push({ from: today })
+  else if (pauses[open]!.from >= today) pauses.splice(open, 1) // started today: undo it
+  else pauses[open] = { from: pauses[open]!.from, to: addDays(today, -1) }
   return { ...s, updated: Date.now(), pauses }
 }
 
@@ -141,6 +142,33 @@ export function saveMoment(s: State, lessonId: string, t: number): State {
 
 export function writeNote(s: State, day: string, text: string): State {
   return { ...s, updated: Date.now(), notes: { ...s.notes, [day]: text } }
+}
+
+/** Two copies of the progress (this device and the cloud) as one: nothing done on either is lost.
+ *  Sets are joined; for single values the more recently changed copy wins. Notes always stay `local`'s. */
+export function merge(local: State, remote: State): State {
+  const [newer, older] = remote.updated > local.updated ? [remote, local] : [local, remote]
+  const lessons: State['lessons'] = {}
+  for (const id of new Set([...Object.keys(local.lessons), ...Object.keys(remote.lessons)])) {
+    const a = newer.lessons[id], b = older.lessons[id]
+    lessons[id] = { done: [...new Set([...(a?.done ?? []), ...(b?.done ?? [])])], pos: (a ?? b)!.pos }
+  }
+  const cards: State['cards'] = { ...older.cards }
+  for (const [id, c] of Object.entries(newer.cards)) {
+    const o = cards[id]
+    cards[id] = !o || c.due >= o.due ? c : o
+  }
+  const saved = [...newer.saved]
+  for (const m of older.saved) if (!saved.some((x) => x.lessonId === m.lessonId && Math.abs(x.t - m.t) < 5)) saved.push(m)
+  return {
+    ...newer,
+    updated: Math.max(local.updated, remote.updated),
+    lessons, cards, saved,
+    plan: newer.plan ?? older.plan,
+    checkins: { ...older.checkins, ...newer.checkins },
+    days: [...new Set([...local.days, ...remote.days])].sort(),
+    notes: local.notes,
+  }
 }
 
 /** Whatever is stored, as a valid State (older or damaged copies included). */

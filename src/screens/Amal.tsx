@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { PRAYERS, type Course, type Prayer } from '../content/types'
 import { addDays, checkin, dayKey, makePlan, pendingCheckin, writeNote, type State } from '../lib/core'
 import { go } from '../lib/router'
@@ -25,6 +25,29 @@ export function Amal({ course, s, lessonId }: { course: Course; s: State; lesson
   const [prayer, setPrayer] = useState<Prayer>(plan?.prayer ?? 'bomdod')
   const [editing, setEditing] = useState(!plan || (!!lessonId && plan.lessonId !== lessonId))
   const [note, setNote] = useState(s.notes[today] ?? '')
+  // the reflection is saved while typing (and on leaving), so closing the app loses nothing
+  const pending = useRef<{ text: string; timer?: ReturnType<typeof setTimeout> }>({ text: note })
+  const flush = () => {
+    clearTimeout(pending.current.timer)
+    const text = pending.current.text
+    update((st) => ((st.notes[today] ?? '') === text ? st : writeNote(st, today, text)))
+  }
+  const onNote = (text: string) => {
+    setNote(text)
+    pending.current.text = text
+    clearTimeout(pending.current.timer)
+    pending.current.timer = setTimeout(flush, 400)
+  }
+  useEffect(() => {
+    const away = () => { if (document.visibilityState === 'hidden') flush() }
+    document.addEventListener('visibilitychange', away)
+    window.addEventListener('pagehide', flush)
+    return () => {
+      document.removeEventListener('visibilitychange', away)
+      window.removeEventListener('pagehide', flush)
+      flush()
+    }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const prayerName = (p: Prayer) => PRAYERS.find((x) => x.id === p)!.name
   const chosen = lesson?.practices.find((p) => p.id === pick)
 
@@ -55,28 +78,29 @@ export function Amal({ course, s, lessonId }: { course: Course; s: State; lesson
             <span className="over">Sizning amalingiz</span>
             <h1>{plan.text}</h1>
             <p className="meta" style={{ margin: 0 }}>Qachon: har kuni {prayerName(plan.prayer)} namozidan keyin</p>
-            <div className="row" aria-label="Oxirgi 7 kun">
+            <ol className="week" aria-label="Oxirgi 7 kun">
               {week.map((d) => {
                 const v = s.checkins[d]
                 return (
-                  <span key={d} className="node" style={{ width: 40, height: 40, fontSize: 13, ...(v === true ? { background: 'var(--teal)', color: '#fff', boxShadow: 'inset 0 -3px 0 var(--teal-dark)' } : {}) }}
-                        title={d} aria-label={`${d}: ${v === true ? 'qilindi' : v === false ? 'bo‘lmadi' : 'javob yo‘q'}`}>
-                    {v === true ? <Icon name="check" size={18} strokeWidth={3} /> : Number(d.slice(8))}
-                  </span>
+                  <li key={d} className={v === true ? 'yes' : v === false ? 'no' : ''} title={d}>
+                    {v === true ? <Icon name="check" size={18} strokeWidth={3} /> : v === false ? <Icon name="x" size={16} strokeWidth={3} /> : <span aria-hidden="true">{Number(d.slice(8))}</span>}
+                    <span className="sr-only">{d}: {v === true ? 'qilindi' : v === false ? 'bo‘lmadi' : 'javob yo‘q'}</span>
+                  </li>
                 )
               })}
-            </div>
+            </ol>
             <section className="card stack" style={{ gap: 8 }}>
               <h2>Bugungi muhosaba</h2>
               <p className="small" style={{ margin: 0 }}>Bugun nima bo‘ldi, nima bo‘lmadi? Buni faqat siz ko‘rasiz.</p>
               <label className="sr-only" htmlFor="note">Muhosaba</label>
-              <textarea id="note" value={note} onChange={(e) => setNote(e.target.value)} onBlur={() => update((st) => writeNote(st, today, note))} />
+              <textarea id="note" value={note} onChange={(e) => onNote(e.target.value)} onBlur={flush} />
             </section>
             <button type="button" className="btn light" onClick={() => setEditing(true)}>Boshqa amal tanlash</button>
           </>
         ) : lesson ? (
           <>
             <span className="small" style={{ color: 'var(--teal-dark)' }}>{lesson.title}</span>
+            {lesson.draft && <span className="draft-badge">Namuna: amallar hali tekshirilmagan</span>}
             <h1>Darsni hayotga tatbiq qiling</h1>
             <p className="meta" style={{ margin: 0 }}>Bitta kichik amal tanlang va vaqtini belgilang.</p>
             <span className="over" style={{ color: 'var(--ink-3)' }}>Tavsiya etilgan amallar</span>
@@ -97,7 +121,7 @@ export function Amal({ course, s, lessonId }: { course: Course; s: State; lesson
               <b>Men:</b>
               <span className="pill teal" style={{ fontSize: 15, padding: '10px 14px', borderRadius: 14 }}>{chosen?.text ?? '—'}</span>
             </section>
-            <div className="note"><Icon name="bell" size={20} /><span>Ertaga {prayerName(prayer)}dan keyin so‘raymiz: qila oldingizmi?</span></div>
+            <div className="note"><Icon name="bell" size={20} /><span>Ertaga ilovani ochganingizda so‘raymiz: {prayerName(prayer)}dan keyin qila oldingizmi?</span></div>
             <button type="button" className="btn" onClick={start} disabled={!chosen}>Amalni boshlash</button>
           </>
         ) : (

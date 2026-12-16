@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import type { Course, Lesson } from '../content/types'
-import { dayKey, dueCards, isPaused, mmss, pendingCheckin, streak, type State } from '../lib/core'
+import { dayKey, isPaused, mmss, pendingCheckin, streak, type State } from '../lib/core'
+import { dueQuestions } from '../lib/course'
 import { href } from '../lib/router'
 import { Icon } from '../components/Icon'
 import { TabBar } from '../components/TabBar'
@@ -32,7 +33,7 @@ export function Kurs({ course, s }: { course: Course; s: State }) {
   const step = lesson.steps[stepIndex]!
   const pos = s.lessons[lesson.id]?.pos
   const resumeAt = pos !== undefined && pos >= step.start && pos < step.end ? pos : step.start
-  const due = dueCards(s, today).length
+  const due = dueQuestions(course, s, today).length
   const ask = pendingCheckin(s, today)
   const days = streak(s, today)
   const nowRef = useRef<HTMLLIElement>(null)

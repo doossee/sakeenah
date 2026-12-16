@@ -9,15 +9,16 @@ import { App } from './App'
 import { syncFromCloud } from './lib/store'
 import { initTelegram } from './lib/telegram'
 
-// the Telegram script loads async: start without it, then hook in once it is there
-initTelegram()
-window.addEventListener('load', () => {
-  initTelegram()
-  void syncFromCloud()
-})
-
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />
   </StrictMode>,
 )
+
+// the Telegram script loads async: hook in now if it is there, else once the page has loaded
+const hook = () => {
+  initTelegram()
+  void syncFromCloud()
+}
+hook()
+window.addEventListener('load', hook)

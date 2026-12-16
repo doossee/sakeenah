@@ -12,11 +12,14 @@ const SPEEDS = [1, 1.25, 1.5, 0.75]
 
 export function Dars({ lesson, s, stepId, at }: { lesson: Lesson; s: State; stepId?: string; at?: number }) {
   const done = s.lessons[lesson.id]?.done ?? []
-  const stepIndex = Math.max(0, stepId ? lesson.steps.findIndex((st) => st.id === stepId)
-    : lesson.steps.findIndex((st) => !done.includes(st.id)))
+  // which part: the one asked for; else the one holding the asked time (a saved moment); else the first unfinished
+  const byId = stepId ? lesson.steps.findIndex((st) => st.id === stepId) : -1
+  const byAt = at !== undefined ? lesson.steps.findIndex((st) => at >= st.start && at < st.end) : -1
+  const stepIndex = Math.max(0, byId >= 0 ? byId : byAt >= 0 ? byAt : lesson.steps.findIndex((st) => !done.includes(st.id)))
   const step = lesson.steps[stepIndex] ?? lesson.steps[0]!
   const saved = s.lessons[lesson.id]?.pos
-  const start = at ?? (saved !== undefined && saved >= step.start && saved < step.end ? saved : step.start)
+  const inside = (x: number | undefined) => x !== undefined && x >= step.start && x < step.end
+  const start = inside(at) ? at! : inside(saved) ? saved! : step.start
 
   const audio = useRef<HTMLAudioElement>(null)
   const [t, setT] = useState(start)
@@ -24,6 +27,9 @@ export function Dars({ lesson, s, stepId, at }: { lesson: Lesson; s: State; step
   const [src, setSrc] = useState<string>()
   const [offline, setOffline] = useState<'no' | 'yes' | number>('no')
   const [note, setNote] = useState('')
+  // the listening position, kept outside React state so the save on leaving sees the real value
+  const pos = useRef(start)
+  const savePos = () => update((st) => setPosition(st, lesson.id, Math.round(pos.current)))
 
   useEffect(() => {
     setT(start)
@@ -40,19 +46,30 @@ export function Dars({ lesson, s, stepId, at }: { lesson: Lesson; s: State; step
     if (a && src) { a.currentTime = start; a.playbackRate = s.speed }
   }, [src, start]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // stop at the end of the step: the next one starts after the questions
+  // stay inside the step: stop at its end (the next one starts after the questions), never play before its start
   const onTime = () => {
     const a = audio.current
     if (!a) return
-    setT(a.currentTime)
+    if (a.currentTime < step.start - 1) a.currentTime = step.start
     if (a.currentTime >= step.end) { a.pause(); a.currentTime = step.end }
+    pos.current = a.currentTime
+    setT(a.currentTime)
   }
-  useEffect(() => () => {
-    update((st) => setPosition(st, lesson.id, Math.round(audio.current?.currentTime ?? t)))
+  // keep the place on leaving the lesson, and on closing the Mini App or the app (which never unmounts React)
+  useEffect(() => {
+    const away = () => { if (document.visibilityState === 'hidden') savePos() }
+    document.addEventListener('visibilitychange', away)
+    window.addEventListener('pagehide', savePos)
+    return () => {
+      document.removeEventListener('visibilitychange', away)
+      window.removeEventListener('pagehide', savePos)
+      savePos()
+    }
   }, [lesson.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const seek = (to: number) => {
     const v = Math.min(step.end, Math.max(step.start, to))
+    pos.current = v
     setT(v)
     if (audio.current) audio.current.currentTime = v
   }
@@ -60,7 +77,10 @@ export function Dars({ lesson, s, stepId, at }: { lesson: Lesson; s: State; step
     const a = audio.current
     if (!a || !src) return
     haptic('tap')
-    if (a.paused) { if (a.currentTime >= step.end) a.currentTime = step.start; void a.play() } else a.pause()
+    if (!a.paused) return a.pause()
+    const end = Math.min(step.end, a.duration || Infinity) - 0.25
+    if (a.ended || a.currentTime >= end || a.currentTime < step.start) a.currentTime = step.start
+    a.play().catch(() => setNote(navigator.onLine ? 'Ovozni ochib bo‘lmadi' : 'Internet yo‘q. Darsni oldindan yuklab oling.'))
   }
   const cycleSpeed = () => {
     const next = SPEEDS[(SPEEDS.indexOf(s.speed) + 1) % SPEEDS.length]!
@@ -79,13 +99,16 @@ export function Dars({ lesson, s, stepId, at }: { lesson: Lesson; s: State; step
       setOffline(0)
       await download(lesson.audio, (p) => setOffline(p >= 1 ? 'yes' : p))
       setOffline('yes')
+      void navigator.storage?.persist?.() // ask the browser not to clear downloaded lessons
     } catch (e) {
       setOffline('no')
-      setNote(e instanceof Error ? e.message : 'Yuklab bo‘lmadi')
+      setNote(!navigator.onLine || e instanceof TypeError ? 'Internet yo‘q'
+        : e instanceof DOMException && e.name === 'QuotaExceededError' ? 'Telefonda joy yetmadi' : 'Yuklab bo‘lmadi')
     }
   }
   const finish = () => {
     audio.current?.pause()
+    pos.current = step.end
     update((st) => setPosition(finishStep(st, lesson.id, step.id, dayKey()), lesson.id, step.end))
     haptic('good')
     if (step.questions.length) go({ name: 'savol', lessonId: lesson.id, step: step.id })
@@ -110,7 +133,7 @@ export function Dars({ lesson, s, stepId, at }: { lesson: Lesson; s: State; step
   const length = step.end - step.start
 
   return (
-    <div className="screen">
+    <div className="screen fit">
       <main className="screen-body" style={{ paddingBottom: 8 }}>
         <div className="row between">
           <a className="icon-btn" href={href({ name: 'kurs' })} aria-label="Orqaga"><Icon name="back" /></a>
@@ -124,11 +147,11 @@ export function Dars({ lesson, s, stepId, at }: { lesson: Lesson; s: State; step
         <h1 style={{ fontSize: 24 }}>{lesson.title}</h1>
         {lesson.draft && <span className="draft-badge">Namuna: dars matni hali tayyor emas</span>}
 
-        <div className="row" role="tablist" aria-label="Qismlar">
+        <div className={`row parts${lesson.steps.length > 4 ? ' many' : ''}`} aria-label="Qismlar">
           {lesson.steps.map((st, i) => (
-            <a key={st.id} role="tab" aria-selected={st.id === step.id} className="chip grow" style={{ flexDirection: 'column', gap: 0, minHeight: 52, padding: '4px 6px' }}
-               href={href({ name: 'dars', lessonId: lesson.id, step: st.id })} aria-pressed={st.id === step.id}>
-              <span>{done.includes(st.id) ? '✓ ' : ''}{i + 1}-qism</span>
+            <a key={st.id} className="chip" style={{ flexDirection: 'column', gap: 0, minHeight: 52, padding: '4px 6px' }}
+               href={href({ name: 'dars', lessonId: lesson.id, step: st.id })} aria-pressed={st.id === step.id} aria-current={st.id === step.id ? 'step' : undefined}>
+              <span className="row" style={{ gap: 4 }}>{done.includes(st.id) && <Icon name="check" size={14} strokeWidth={3} label="tugatilgan" />}{i + 1}-qism</span>
               <span style={{ fontSize: 12, fontWeight: 700 }}>{mmss(st.start)}–{mmss(st.end)}</span>
             </a>
           ))}
@@ -149,23 +172,25 @@ export function Dars({ lesson, s, stepId, at }: { lesson: Lesson; s: State; step
         </section>
 
         <div className="stack" style={{ gap: 2 }}>
-          <input className="range" type="range" min={0} max={length} step={1} value={Math.round(inStep)} aria-label="Qism ichida joy"
+          <input className="range" type="range" aria-valuetext={`${mmss(inStep)} / ${mmss(length)}`} min={0} max={length} step={1} value={Math.round(inStep)} aria-label="Qism ichida joy"
                  onChange={(e) => seek(step.start + Number(e.target.value))} disabled={!src} />
           <div className="row between small"><span style={{ color: 'var(--teal-dark)' }}>{mmss(inStep)}</span><span>Darsda {mmss(t)} / {mmss(lesson.duration)}</span><span>{mmss(length)}</span></div>
         </div>
         <div className="player">
-          <button type="button" className="chip" onClick={cycleSpeed} aria-label={`Tezlik ${s.speed}x`}>{String(s.speed).replace('.', ',')}x</button>
+          <button type="button" className="chip speed" onClick={cycleSpeed} aria-label={`Tezlik ${s.speed}x`}>{String(s.speed).replace('.', ',')}x</button>
           <button type="button" className="icon-btn skip" style={{ background: 'transparent' }} onClick={() => seek(t - 15)} aria-label="15 soniya orqaga" disabled={!src}><Icon name="rewind" size={32} /><b aria-hidden="true">15</b></button>
           <button type="button" className="round play big" onClick={toggle} aria-label={playing ? 'Pauza' : 'Tinglash'} disabled={!src}>
             <Icon name={playing ? 'pause' : 'play'} size={28} strokeWidth={3} filled={!playing} />
           </button>
           <button type="button" className="icon-btn skip" style={{ background: 'transparent' }} onClick={() => seek(t + 15)} aria-label="15 soniya oldinga" disabled={!src}><Icon name="forward" size={32} /><b aria-hidden="true">15</b></button>
-          <button type="button" className="chip" onClick={save}><span className="gold"><Icon name="bookmark" size={18} /></span>Saqlash</button>
+          <button type="button" className="chip save" onClick={save} aria-label="Shu joyni saqlash"><span className="gold"><Icon name="bookmark" size={18} /></span><span className="save-text">Saqlash</span></button>
         </div>
         <p className="small" role="status" style={{ margin: 0, minHeight: 16, textAlign: 'center' }}>
           {note || (!lesson.audio ? 'Bu darsning ovozi hali qo‘shilmagan' : '')}
         </p>
-        {src && <audio ref={audio} src={src} preload="metadata" onTimeUpdate={onTime} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} />}
+        {src && <audio ref={audio} src={src} preload="metadata" onTimeUpdate={onTime} onPlay={() => setPlaying(true)}
+                       onPause={() => { setPlaying(false); savePos() }} onEnded={() => { setPlaying(false); setT(step.end) }}
+                       onError={() => setNote(navigator.onLine ? 'Ovozni ochib bo‘lmadi' : 'Internet yo‘q. Darsni oldindan yuklab oling.')} />}
       </main>
       <div className="screen-foot">
         <button type="button" className="btn" onClick={finish}>Qadamni tugatish</button>

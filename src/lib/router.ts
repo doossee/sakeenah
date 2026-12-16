@@ -16,7 +16,7 @@ export function parse(hash: string): Route {
   const t = q.get('t')
   switch (a) {
     case 'dars':
-      return b ? { name: 'dars', lessonId: b, step: c, t: t ? Number(t) : undefined } : { name: 'kurs' }
+      return b ? { name: 'dars', lessonId: b, step: c, t: t && Number.isFinite(Number(t)) && Number(t) >= 0 ? Number(t) : undefined } : { name: 'kurs' }
     case 'savol':
       return b && c ? { name: 'savol', lessonId: b, step: c } : { name: 'kurs' }
     case 'amal':

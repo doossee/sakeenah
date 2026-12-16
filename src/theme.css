@@ -34,7 +34,7 @@ body {
 }
 a { color: inherit; text-decoration: none; }
 button { font: inherit; color: inherit; }
-:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+:focus-visible { outline: 3px solid var(--teal-dark); outline-offset: 2px; box-shadow: 0 0 0 7px var(--accent); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* ---------- layout ---------- */
@@ -107,12 +107,12 @@ h2 { margin: 0; font-size: 18px; line-height: 1.25; font-weight: 800; }
 
 /* ---------- lesson ---------- */
 .transcript { display: flex; flex-direction: column; gap: 10px; max-height: 46vh; overflow-y: auto; scroll-behavior: smooth; }
-.seg { margin: 0; color: #8A9792; font-size: 16px; line-height: 24px; font-weight: 600; padding: 4px 8px; border-radius: 10px; }
+.seg { margin: 0; color: #66756F; font-size: 16px; line-height: 24px; font-weight: 600; padding: 4px 8px; border-radius: 10px; }
 .seg.past { color: var(--ink-3); }
 .seg.now { background: var(--accent-tint); color: var(--ink); font-weight: 700; }
 .quote { border: 2px solid #CFE3DC; background: var(--teal-tint-2); border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
 .arabic { font-family: var(--arabic); font-size: 26px; line-height: 1.9; text-align: right; color: var(--ink); }
-.range { width: 100%; accent-color: var(--teal); height: 32px; }
+.range { width: 100%; accent-color: var(--teal); height: 44px; margin: 0; }
 .player { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 
 /* ---------- quiz ---------- */
@@ -133,8 +133,26 @@ mark { background: var(--accent); color: var(--ink); border-radius: 4px; padding
 .radio[aria-checked='true'] { border-color: var(--teal); background: var(--teal-tint-2); box-shadow: 0 3px 0 var(--teal); }
 .radio[aria-checked='true'] .dot { border-color: var(--teal); background: var(--teal); color: #fff; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
-textarea { width: 100%; min-height: 96px; border-radius: 14px; border: 2px solid var(--line); padding: 10px 12px; font: inherit; resize: vertical; background: var(--surface); }
+textarea { width: 100%; min-height: 96px; border-radius: 14px; border: 2px solid #7A8982; padding: 10px 12px; font: inherit; resize: vertical; background: var(--surface); }
 .chips.prayers { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
 .chips.prayers .chip { padding: 0 2px; font-size: 13px; }
 .skip { position: relative; }
 .skip > b { position: absolute; inset: 0; display: grid; place-items: center; font-size: 10px; font-weight: 800; padding-top: 2px; }
+.parts > .chip { flex: 1 1 0; min-width: 0; }
+.parts.many { overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+.parts.many > .chip { flex: 0 0 auto; min-width: 84px; white-space: nowrap; }
+.chip.speed { width: 56px; padding: 0; flex: none; }
+.player { gap: 4px; }
+@media (max-width: 374px) { .save-text { display: none; } .chip.save { width: 48px; padding: 0; } }
+a.pill { position: relative; }
+a.pill::after { content: ''; position: absolute; inset: -6px 0; } /* a 44px tap area around the 32px pill */
+.week { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.week li { aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 800;
+  background: #E4EAE7; color: var(--ink-3); box-shadow: inset 0 -3px 0 #CCD6D1; }
+.week li.yes { background: var(--teal); color: #fff; box-shadow: inset 0 -3px 0 var(--teal-dark); }
+.week li.no { background: var(--bad-tint); color: var(--bad-dark); box-shadow: inset 0 0 0 2px var(--bad); }
+/* the lesson screen is exactly one screen tall: only the transcript scrolls, the player and its button stay in view */
+.screen.fit { height: 100vh; height: 100dvh; min-height: 0; }
+.screen.fit .screen-body { min-height: 0; overflow: hidden; gap: 12px; }
+.screen.fit .transcript { flex: 1 1 auto; max-height: none; min-height: 96px; }
+.screen.fit .screen-foot { position: static; background: none; padding-top: 4px; }

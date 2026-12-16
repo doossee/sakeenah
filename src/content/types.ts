@@ -28,6 +28,8 @@ export interface ChoiceQuestion {
   answer: number
   /** shown after answering; for a quote, its verified meaning */
   explain: string
+  /** where the explanation is quoted from, with the translator: shown under it */
+  explainSource?: string
   /** the moment in the lecture that answers it, seconds */
   at?: number
 }
@@ -39,6 +41,7 @@ export interface OrderQuestion {
   /** in the correct order; the app shuffles them */
   items: string[]
   explain?: string
+  explainSource?: string
   at?: number
 }
 
