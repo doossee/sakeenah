@@ -1,0 +1,72 @@
+/* The offline review's own page (the review page itself runs in the frame with its own CSS). */
+:root { color-scheme: light; --ink: #1d1d1f; --muted: #5f6368; --line: #d9d9d6; --accent: #0a58ca; --ok: #1e7a34;
+  --bad: #b3261e; --warn: #8a5a00; --bar: 52px;
+  font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: #f6f6f4; color: var(--ink);
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.head { padding: 14px 16px 4px; }
+h1 { font-size: 20px; margin: 0 0 4px; }
+h2 { font-size: 17px; margin: 0 0 8px; }
+main { padding: 0 12px 24px; max-width: 720px; margin: 0 auto; display: grid; gap: 12px; }
+.card { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+.muted { color: var(--muted); font-size: 15px; }
+p { margin: 6px 0; }
+code { font-size: 14px; }
+button, .button { font: inherit; min-height: 44px; min-width: 44px; padding: 8px 16px; border-radius: 8px;
+  border: 1px solid #b9b9b5; background: #fff; color: var(--ink); cursor: pointer; display: inline-flex;
+  align-items: center; justify-content: center; text-decoration: none; }
+button.primary, .button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+button:disabled { opacity: .5; cursor: default; }
+:focus-visible { outline: 3px solid #5b9cff; outline-offset: 2px; }
+.file { position: relative; overflow: hidden; }
+.file input { position: absolute; inset: 0; opacity: 0; font-size: 0; cursor: pointer; }
+.file:focus-within { outline: 3px solid #5b9cff; outline-offset: 2px; }
+.state { font-weight: 600; }
+.state.ok { color: var(--ok); }
+.state.warn { color: var(--warn); background: #fff6dc; padding: 8px 10px; border-radius: 8px; }
+.bar-msg { position: fixed; z-index: 3; left: 0; right: 0; top: calc(var(--bar) + env(safe-area-inset-top)); margin: 0;
+  padding: 10px 14px; background: #fdecea; color: var(--bad); font-weight: 600; }
+.msg { font-size: 15px; }
+.msg.ok { color: var(--ok); }
+.msg.bad { color: var(--bad); font-weight: 600; }
+.lessons { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.lessons .empty { color: var(--muted); }
+.lesson { display: flex; gap: 8px; align-items: stretch; }
+.lesson .open { flex: 1; justify-content: flex-start; text-align: left; gap: 12px; padding: 10px 12px; }
+.lesson .n { font-weight: 700; color: var(--muted); min-width: 24px; }
+.lesson .body { display: grid; gap: 4px; flex: 1; min-width: 0; }
+.lesson .t { font-weight: 600; }
+.lesson .sub { font-size: 14px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.lesson progress { width: 100%; height: 8px; accent-color: var(--ok); }
+.lesson .del { color: var(--bad); }
+.chip { font-size: 13px; padding: 0 8px; border-radius: 10px; background: #ececec; }
+.chip.ok { background: #e5f4e8; color: var(--ok); }
+.chip.warn { background: #fff6dc; color: var(--warn); font-weight: 600; }
+.downloads { display: grid; gap: 8px; margin-top: 8px; }
+.downloads a { overflow-wrap: anywhere; }
+/* reviewing: a slim bar, the frame fills the rest of the screen */
+.bar { position: fixed; top: 0; left: 0; right: 0; height: calc(var(--bar) + env(safe-area-inset-top)); z-index: 2;
+  display: flex; justify-content: space-between; align-items: center; gap: 8px; background: #1d3a5f;
+  padding: env(safe-area-inset-top) calc(8px + env(safe-area-inset-right)) 0 calc(8px + env(safe-area-inset-left)); }
+.bar button { background: transparent; color: #fff; border-color: rgba(255, 255, 255, .6); }
+body.reviewing { overflow: hidden; padding: 0; }
+/* --note: the height of the bar's message (#bar-msg), which pushes the frame down rather than covering it */
+#frame { position: fixed; left: 0; right: 0; top: calc(var(--bar) + var(--note, 0px) + env(safe-area-inset-top)); bottom: env(safe-area-inset-bottom);
+  width: 100%; height: calc(100dvh - var(--bar) - var(--note, 0px) - env(safe-area-inset-top) - env(safe-area-inset-bottom)); border: 0; background: #f6f6f4; }
+/* the GitHub section */
+.setup { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 4px; }
+.setup summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; color: var(--accent); }
+.setup[open] summary { margin-bottom: 6px; }
+.field { display: grid; gap: 4px; margin: 8px 0; font-size: 15px; font-weight: 600; }
+.field input { font: inherit; font-size: 16px; font-weight: 400; min-height: 44px; padding: 8px 10px; border: 1px solid #b9b9b5;
+  border-radius: 8px; background: #fff; color: var(--ink); width: 100%; }
+.howto { margin: 8px 0; padding-left: 22px; font-size: 15px; color: var(--muted); }
+.howto li { margin: 3px 0; }
+.howto b { color: var(--ink); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.pending { display: grid; gap: 8px; margin: 8px 0; }
+.chip.bad { background: #fdecea; color: var(--bad); font-weight: 600; }
+#gh-sync { margin-top: 4px; }
+.state.bad { color: var(--bad); background: #fdecea; padding: 8px 10px; border-radius: 8px; }

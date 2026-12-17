@@ -1,0 +1,92 @@
+<!doctype html>
+<!-- The author's private offline review tool (Russian copy on purpose): not part of the Sakeenah app, which never
+     links here. Lessons come only from a file he imports (course.sh pack); nothing of them is on this site. -->
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#1d3a5f">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Проверка">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./tekshir.css">
+  <title>Проверка уроков без интернета</title>
+  <script type="module" src="./tekshir.js"></script>
+</head>
+<body>
+  <div id="home">
+    <header class="head">
+      <h1>Проверка уроков без интернета</h1>
+      <p class="muted">Личный инструмент автора для проверки расшифровок, не часть приложения Sakeenah.</p>
+    </header>
+    <main>
+      <section class="card" aria-labelledby="h-state">
+        <h2 id="h-state">Телефон</h2>
+        <p id="offline" class="state">Проверяю…</p>
+        <p id="where" class="muted"></p>
+        <p id="storage" class="muted"></p>
+      </section>
+      <section class="card" aria-labelledby="h-lessons">
+        <h2 id="h-lessons">Уроки на телефоне</h2>
+        <ul id="lessons" class="lessons"></ul>
+      </section>
+      <section class="card" id="gh" aria-labelledby="h-gh">
+        <h2 id="h-gh">GitHub</h2>
+        <p class="muted">Уроки с Мака (<code>course.sh pocket</code>) скачиваются сами, а отметки уходят сами, когда есть интернет. Проверять можно и без него.</p>
+        <p id="gh-state" class="state" role="status" aria-live="polite">Загружаю…</p>
+        <p id="gh-progress" class="muted" aria-live="polite" hidden></p>
+        <p id="gh-note" class="msg" role="status" aria-live="polite" hidden></p>
+        <div id="gh-pending" class="pending" hidden></div>
+        <button type="button" id="gh-sync" class="primary" disabled>Обновить</button>
+        <details id="gh-setup" class="setup">
+          <summary>Настройка: репозиторий, ветка, ключ</summary>
+          <label class="field">Репозиторий
+            <input id="gh-repo" type="text" inputmode="url" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" placeholder="doossee/obsidian"></label>
+          <label class="field">Ветка
+            <input id="gh-branch" type="text" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" placeholder="tekshir"></label>
+          <label class="field">Ключ GitHub (fine-grained token)
+            <input id="gh-token" type="password" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" placeholder="github_pat_…"></label>
+          <ol class="howto">
+            <li>«Создать ключ на GitHub» (ниже), войдите.</li>
+            <li>Token name — любое, <b>Expiration</b> — например 90 days.</li>
+            <li><b>Repository access</b>: Only select repositories → <b>obsidian</b>.</li>
+            <li><b>Permissions</b> → Repository permissions → <b>Contents: Read and write</b> (Metadata: Read-only добавится сам). Больше ничего.</li>
+            <li>«Generate token», скопируйте, вставьте сюда и «Проверить».</li>
+          </ol>
+          <a class="button" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">Создать ключ на GitHub</a>
+          <p class="muted">Ключ хранится только здесь, на телефоне: не в уроках, не в результатах и не в странице проверки. Он открывает хранилище obsidian — если телефон потерян, удалите ключ на GitHub (Settings → Developer settings → Fine-grained tokens).</p>
+          <div class="row">
+            <button type="button" id="gh-check" class="primary">Проверить</button>
+            <button type="button" id="gh-forget">Забыть ключ</button>
+          </div>
+          <p id="gh-api" class="muted" hidden></p>
+        </details>
+      </section>
+      <section class="card" aria-labelledby="h-import">
+        <h2 id="h-import">Импорт</h2>
+        <p class="muted">Или файлом из <code>course.sh pack</code> (AirDrop или Telegram → «Сохранить в Файлы»).</p>
+        <label class="button primary file">Импортировать файл<input type="file" id="file" accept=".json,application/json"></label>
+        <p id="msg" class="msg" role="status" aria-live="polite" hidden></p>
+      </section>
+      <section class="card" aria-labelledby="h-export">
+        <h2 id="h-export">Результат</h2>
+        <p class="muted">Небольшой файл с отметками (без звука) → на Mac, там <code>course.sh unpack</code>. Можно отправлять сколько угодно раз: работа остаётся на телефоне.</p>
+        <button type="button" id="export" class="primary" disabled>Отправить результат</button>
+        <p id="export-note" class="muted"></p>
+        <div id="downloads" class="downloads" hidden></div>
+      </section>
+    </main>
+  </div>
+  <nav id="bar" class="bar" hidden aria-label="Проверка">
+    <button type="button" id="back">← Уроки</button>
+    <button type="button" id="bar-export">Отправить результат</button>
+  </nav>
+  <p id="bar-msg" class="bar-msg" role="alert" hidden></p>
+  <div id="review" class="review"></div>
+</body>
+</html>
