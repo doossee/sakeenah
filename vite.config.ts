@@ -30,9 +30,13 @@ export default defineConfig({
       workbox: {
         // course content (content/<course>/*.json, written by the pipeline's publish) is small and precached too:
         // after the first visit the app starts offline with the published lessons, not the bundled fallback
-        globPatterns: ['**/*.{js,css,html,svg,woff2}', 'content/**/*.json'],
+        // tekshir/ is the author's offline review page (public/tekshir, not part of the app): precached with it, so
+        // it opens offline after one visit; its own manifest and icons too
+        globPatterns: ['**/*.{js,css,html,svg,woff2}', 'content/**/*.json', 'tekshir/*.{webmanifest,png}'],
         // lesson audio is cached when the user downloads a lesson (see lib/offline.ts), not on install, and never here
         navigateFallback: 'index.html',
+        // ...but never for tekshir/: offline it is its own precached index.html, not the app's
+        navigateFallbackDenylist: [/\/tekshir(\/|$)/],
         // content files the precache does not hold (none in a normal build): from the cache at once, refreshed in the
         // background. Precached content is updated with the service worker, i.e. on the start after a deploy
         runtimeCaching: [

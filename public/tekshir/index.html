@@ -1,0 +1,60 @@
+<!doctype html>
+<!-- The author's private offline review tool (Russian copy on purpose): not part of the Sakeenah app, which never
+     links here. Lessons come only from a file he imports (course.sh pack); nothing of them is on this site. -->
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#1d3a5f">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Проверка">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./tekshir.css">
+  <title>Проверка уроков без интернета</title>
+  <script type="module" src="./tekshir.js"></script>
+</head>
+<body>
+  <div id="home">
+    <header class="head">
+      <h1>Проверка уроков без интернета</h1>
+      <p class="muted">Личный инструмент автора для проверки расшифровок, не часть приложения Sakeenah.</p>
+    </header>
+    <main>
+      <section class="card" aria-labelledby="h-state">
+        <h2 id="h-state">Телефон</h2>
+        <p id="offline" class="state">Проверяю…</p>
+        <p id="where" class="muted"></p>
+        <p id="storage" class="muted"></p>
+      </section>
+      <section class="card" aria-labelledby="h-import">
+        <h2 id="h-import">Импорт</h2>
+        <p class="muted">Файл из <code>course.sh pack</code> (AirDrop или Telegram → «Сохранить в Файлы»).</p>
+        <label class="button primary file">Импортировать файл<input type="file" id="file" accept=".json,application/json"></label>
+        <p id="msg" class="msg" role="status" aria-live="polite" hidden></p>
+      </section>
+      <section class="card" aria-labelledby="h-lessons">
+        <h2 id="h-lessons">Уроки на телефоне</h2>
+        <ul id="lessons" class="lessons"></ul>
+      </section>
+      <section class="card" aria-labelledby="h-export">
+        <h2 id="h-export">Результат</h2>
+        <p class="muted">Небольшой файл с отметками (без звука) → на Mac, там <code>course.sh unpack</code>. Можно отправлять сколько угодно раз: работа остаётся на телефоне.</p>
+        <button type="button" id="export" class="primary" disabled>Отправить результат</button>
+        <p id="export-note" class="muted"></p>
+        <div id="downloads" class="downloads" hidden></div>
+      </section>
+    </main>
+  </div>
+  <nav id="bar" class="bar" hidden aria-label="Проверка">
+    <button type="button" id="back">← Уроки</button>
+    <button type="button" id="bar-export">Отправить результат</button>
+  </nav>
+  <p id="bar-msg" class="bar-msg" role="alert" hidden></p>
+  <div id="review" class="review"></div>
+</body>
+</html>

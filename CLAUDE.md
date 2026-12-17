@@ -14,6 +14,8 @@ one static build for a Telegram Mini App, an installable PWA and the web.
 ## Code
 
 - UI copy is Uzbek, Latin script (o‘ g‘ with ‘). Code and comments in English.
+- `public/tekshir/` is the author's private offline review tool (Russian copy on purpose, plain JS, not part of the app;
+  the app never links to it). Lessons reach it only from a file he imports; nothing of them is on the site.
 - Design: variant B "Yo'l" (teal #0E7C66, yellow accent #F6C445, Nunito, Amiri for Arabic); tokens in `src/theme.css`.
   Round elements keep a round silhouette: their 3D edge is an inset shadow, not a shadow below.
 - Pure logic lives in `src/lib/core.ts` and is covered by `tests/`. Run `npm run check && npm test && npm run build` before a PR.
