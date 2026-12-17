@@ -31,15 +31,47 @@
         <p id="where" class="muted"></p>
         <p id="storage" class="muted"></p>
       </section>
-      <section class="card" aria-labelledby="h-import">
-        <h2 id="h-import">Импорт</h2>
-        <p class="muted">Файл из <code>course.sh pack</code> (AirDrop или Telegram → «Сохранить в Файлы»).</p>
-        <label class="button primary file">Импортировать файл<input type="file" id="file" accept=".json,application/json"></label>
-        <p id="msg" class="msg" role="status" aria-live="polite" hidden></p>
-      </section>
       <section class="card" aria-labelledby="h-lessons">
         <h2 id="h-lessons">Уроки на телефоне</h2>
         <ul id="lessons" class="lessons"></ul>
+      </section>
+      <section class="card" id="gh" aria-labelledby="h-gh">
+        <h2 id="h-gh">GitHub</h2>
+        <p class="muted">Уроки с Мака (<code>course.sh pocket</code>) скачиваются сами, а отметки уходят сами, когда есть интернет. Проверять можно и без него.</p>
+        <p id="gh-state" class="state" role="status" aria-live="polite">Загружаю…</p>
+        <p id="gh-progress" class="muted" aria-live="polite" hidden></p>
+        <p id="gh-note" class="msg" role="status" aria-live="polite" hidden></p>
+        <div id="gh-pending" class="pending" hidden></div>
+        <button type="button" id="gh-sync" class="primary" disabled>Обновить</button>
+        <details id="gh-setup" class="setup">
+          <summary>Настройка: репозиторий, ветка, ключ</summary>
+          <label class="field">Репозиторий
+            <input id="gh-repo" type="text" inputmode="url" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" placeholder="doossee/obsidian"></label>
+          <label class="field">Ветка
+            <input id="gh-branch" type="text" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" placeholder="tekshir"></label>
+          <label class="field">Ключ GitHub (fine-grained token)
+            <input id="gh-token" type="password" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" placeholder="github_pat_…"></label>
+          <ol class="howto">
+            <li>«Создать ключ на GitHub» (ниже), войдите.</li>
+            <li>Token name — любое, <b>Expiration</b> — например 90 days.</li>
+            <li><b>Repository access</b>: Only select repositories → <b>obsidian</b>.</li>
+            <li><b>Permissions</b> → Repository permissions → <b>Contents: Read and write</b> (Metadata: Read-only добавится сам). Больше ничего.</li>
+            <li>«Generate token», скопируйте, вставьте сюда и «Проверить».</li>
+          </ol>
+          <a class="button" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">Создать ключ на GitHub</a>
+          <p class="muted">Ключ хранится только здесь, на телефоне: не в уроках, не в результатах и не в странице проверки. Он открывает хранилище obsidian — если телефон потерян, удалите ключ на GitHub (Settings → Developer settings → Fine-grained tokens).</p>
+          <div class="row">
+            <button type="button" id="gh-check" class="primary">Проверить</button>
+            <button type="button" id="gh-forget">Забыть ключ</button>
+          </div>
+          <p id="gh-api" class="muted" hidden></p>
+        </details>
+      </section>
+      <section class="card" aria-labelledby="h-import">
+        <h2 id="h-import">Импорт</h2>
+        <p class="muted">Или файлом из <code>course.sh pack</code> (AirDrop или Telegram → «Сохранить в Файлы»).</p>
+        <label class="button primary file">Импортировать файл<input type="file" id="file" accept=".json,application/json"></label>
+        <p id="msg" class="msg" role="status" aria-live="polite" hidden></p>
       </section>
       <section class="card" aria-labelledby="h-export">
         <h2 id="h-export">Результат</h2>

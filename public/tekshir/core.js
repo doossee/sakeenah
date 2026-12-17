@@ -83,24 +83,36 @@ export function sameWork(a, b) {
 }
 
 /** What to do when a pack brings a lesson that is already here: new, same (keep all), replace (no work on it
- *  here, or the new file already holds exactly this work: it was unpacked on the Mac), or ask. "Sent" is not
- *  enough to replace without asking: a sent file may never have reached the Mac. */
-export function importDecision(existing, work, pack, lessonOfPack) {
+ *  here, the new file already holds exactly this work, or the Mac says it took exactly this work: the pack lists
+ *  the hash of each work the Mac unpacked, `applied`), or ask. "Sent" is not enough to replace without asking:
+ *  a sent file may never have reached the Mac. workHash: workHash(work.ver), when there is work. */
+export function importDecision(existing, work, pack, lessonOfPack, workHash) {
   if (!existing) return 'new'
   if (existing.pack === pack.id) return 'same'
   if ((existing.packMade || 0) > pack.made) return 'ask'
   if (!work || (lessonOfPack && sameWork(work.ver, lessonOfPack.verified))) return 'replace'
+  if (workHash && Array.isArray(lessonOfPack?.applied) && lessonOfPack.applied.includes(workHash)) return 'replace'
   return 'ask'
 }
 
+const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('')
+
+/** The phone's own hash of a work (its verified file, the save time aside): sent with the result, and the Mac
+ *  lists the ones it took in the next pack of the lesson. */
+export async function workHash(ver) {
+  const strip = isObj(ver) ? { ...ver, updated: null } : ver ?? null
+  return hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(canon(strip)))).slice(0, 20)
+}
+
 /** The result file of one course for the Mac (course.sh unpack): per lesson the verified file as the page saves
- *  it, the pack's fingerprints and its verified file (the merge on the Mac needs to know what changed). */
-export function resultOf(course, items, now = new Date()) {
+ *  it, the pack's fingerprints and its verified file (the merge on the Mac needs to know what changed), and this
+ *  phone's own id (the Mac keeps what it took per phone: Safari and the home-screen icon are two phones). */
+export function resultOf(course, items, now = new Date(), phone = null) {
   return {
-    format: RESULT, version: VERSION, course, made: now.toISOString(), made_on: 'phone',
-    lessons: items.map(({ lesson, work }) => ({
+    format: RESULT, version: VERSION, course, made: now.toISOString(), made_on: 'phone', ...(phone ? { phone } : {}),
+    lessons: items.map(({ lesson, work, hash }) => ({
       id: lesson.lid, pack: lesson.pack, base: lesson.entry.base, base_verified: lesson.entry.verified ?? null,
-      verified: work.ver, saved: new Date(work.savedAt).toISOString(),
+      verified: work.ver, saved: new Date(work.savedAt).toISOString(), ...(hash ? { work: hash } : {}),
     })),
   }
 }
@@ -111,6 +123,95 @@ export function resultName(course, lessons, now = new Date()) {
   const nums = lessons.map((l) => two(l.n)).join('-')
   const stamp = `${now.getFullYear()}${two(now.getMonth() + 1)}${two(now.getDate())}-${two(now.getHours())}${two(now.getMinutes())}`
   return `${course}-${nums}-${stamp}.result.json`
+}
+
+// ---------- GitHub: the author's private branch (obsidian: course.sh pocket) ----------
+
+export const GH_API = 'https://api.github.com'
+export const GH_DEFAULT = { repo: 'doossee/obsidian', branch: 'tekshir' }
+const LOCAL = new Set(['localhost', '127.0.0.1', '[::1]'])
+
+/** The API's address: GitHub's; only for tests a server on this computer (?api=http://127.0.0.1:port). */
+export function apiBase(param) {
+  if (!param) return GH_API
+  try {
+    const u = new URL(param)
+    if ((u.protocol === 'http:' || u.protocol === 'https:') && LOCAL.has(u.hostname)) return u.origin
+  } catch { /* not an address */ }
+  return GH_API
+}
+
+export const repoOk = (r) => typeof r === 'string' && /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(r) && !r.includes('..')
+export const branchOk = (b) => typeof b === 'string' && /^[A-Za-z0-9_][A-Za-z0-9_./-]{0,99}$/.test(b) && !b.includes('..') && !b.endsWith('/') && !b.endsWith('.lock')
+
+/** A pack on the branch: packs/<lesson>.tekshir.json */
+export const isPackPath = (p) => typeof p === 'string' && /^packs\/[a-z0-9_-]{1,80}\.tekshir\.json$/.test(p)
+
+/** The result's file on the branch: one per phone and lesson, the same name every time. */
+export const resultPath = (lid, phone) => `results/${lid}--${phone}.json`
+
+/** The key as typed: { token } or { problem } (Russian). Pasted keys can carry invisible characters (a zero-width
+ *  space…) that fetch cannot put in a header: those are taken out, and anything else that is not a key is refused
+ *  here, rather than every request failing as if there were no internet. */
+export function tokenOf(typed) {
+  const token = String(typed ?? '').replace(/\p{Cf}/gu, '').trim()
+  if (!token) return { problem: 'Впишите ключ (как его сделать — ниже).' }
+  if (/\s/.test(token)) return { problem: 'В ключе не должно быть пробелов.' }
+  if (!/^[A-Za-z0-9_]{20,255}$/.test(token)) return { problem: 'В ключе лишние символы — скопируйте его заново.' }
+  return { token }
+}
+
+/** HH:MM today, else the day too. */
+export function hhmm(t, now = Date.now()) {
+  const d = new Date(t)
+  const time = d.toLocaleTimeString('ru', { hour: '2-digit', minute: '2-digit' })
+  return d.toDateString() === new Date(now).toDateString() ? time : `${d.toLocaleDateString('ru', { day: 'numeric', month: 'short' })} ${time}`
+}
+
+/** What a refused GitHub request means: { code, text (Russian), retryAt? }. where: branch | repo | put | file | blob. */
+export function ghProblem(status, headers, message = '', where = '', ctx = {}, now = Date.now()) {
+  const h = (k) => (typeof headers?.get === 'function' ? headers.get(k) : headers?.[k]) ?? null
+  if (status === 401) return { code: 'auth', text: 'ключ не подходит или нет прав Contents' }
+  if (status === 429 || (status === 403 && (h('x-ratelimit-remaining') === '0' || /rate limit/i.test(message)))) {
+    const reset = Number(h('x-ratelimit-reset')) * 1000
+    const retryAt = reset > now ? reset : now + 60_000
+    return { code: 'rate', text: `GitHub: слишком много запросов, повторю в ${hhmm(retryAt, now)}`, retryAt }
+  }
+  if (status === 403) return { code: 'auth', text: 'ключ не подходит или нет прав Contents' }
+  const nobranch = { code: 'nobranch', text: `ветка ${ctx.branch || 'tekshir'} не найдена: запустите course.sh pocket на Маке` }
+  if (status === 404 && (where === 'branch' || where === 'put')) return nobranch
+  if (status === 422 && /branch/i.test(message) && /not found|doesn't exist|does not exist/i.test(message)) return nobranch
+  if (status === 404) return { code: 'notfound', text: `репозиторий ${ctx.repo || ''} не найден или ключ не даёт к нему доступа` }
+  if (status === 409 || status === 422) return { code: 'conflict', text: 'файл на GitHub только что изменился, повторю' }
+  return { code: 'server', text: `GitHub ответил ${status}, повторю позже` }
+}
+
+/** The send state of a lesson's work for its row: { text, cls } or null (not configured: the file's own marks).
+ *  g: { configured, online, error: the last sync's { code, text } or null }. */
+export function sendLabel(w, g, now = Date.now()) {
+  if (!w || !g.configured) return null
+  if ((w.savedAt || 0) <= (w.ghSavedAt || 0)) return w.ghSentAt ? { text: `отправлено ${hhmm(w.ghSentAt, now)}`, cls: 'ok' } : null
+  if (!g.online || g.error?.code === 'net') return { text: 'ждёт интернета', cls: 'warn' }
+  if (g.error) return { text: g.error.text, cls: 'bad' }
+  if (w.ghError) return { text: w.ghError, cls: 'bad' }
+  return { text: 'отправляю…', cls: 'warn' }
+}
+
+/** Bytes to base64, in pieces. */
+export function encodeBase64(bytes) {
+  let out = ''
+  const STEP = 3 * (1 << 15)
+  for (let k = 0; k < bytes.length; k += STEP) out += btoa(String.fromCharCode.apply(null, bytes.subarray(k, k + STEP)))
+  return out
+}
+
+/** git's id of a file's bytes (what GitHub answers as content.sha and lists in a tree): SHA-1 of "blob <n>\0" + bytes. */
+export async function gitBlobSha(bytes) {
+  const head = new TextEncoder().encode(`blob ${bytes.length}\0`)
+  const all = new Uint8Array(head.length + bytes.length)
+  all.set(head)
+  all.set(bytes, head.length)
+  return hex(await crypto.subtle.digest('SHA-1', all))
 }
 
 /** Is this a verified file the page could have saved (its shape, enough to keep it; the Mac checks it all)? */

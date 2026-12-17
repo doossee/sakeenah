@@ -1,8 +1,13 @@
 // The author's offline review on the phone (/tekshir/): import a pack (course.sh pack) from the Files app, keep it
 // and the work in IndexedDB, run the pack's own review page in a sandboxed iframe, send the result back to the Mac
-// (course.sh unpack). Plain JS, no framework; precached by the app's service worker. Russian copy: the author's
-// private tool, not part of the app, which never links here.
-import { buildSrcdoc, decodeBase64, importDecision, packProblem, progress, resultName, resultOf, verShape } from './core.js'
+// (course.sh unpack). Or, with his token, the same through his private GitHub branch (course.sh pocket): packs are
+// downloaded and results put there by themselves when there is internet ("GitHub" below). Plain JS, no framework;
+// precached by the app's service worker. Russian copy: the author's private tool, not part of the app, which
+// never links here. The token stays in this page's IndexedDB: never in the frame, a pack, a result or a log.
+import {
+  GH_API, GH_DEFAULT, apiBase, branchOk, buildSrcdoc, decodeBase64, encodeBase64, ghProblem, gitBlobSha, hhmm,
+  importDecision, isPackPath, packProblem, progress, repoOk, resultName, resultOf, resultPath, sendLabel, tokenOf, verShape, workHash,
+} from './core.js'
 
 const $ = (sel) => document.querySelector(sel)
 const PREF_KEYS = { 'review.rate': /^(0\.75|1|1\.25|1\.5|1\.75|2)$/, 'review.auto': /^[01]$/ }
@@ -29,13 +34,16 @@ let DB = null
 
 function openDB() {
   DB = new Promise((resolve, reject) => {
-    const req = indexedDB.open('tekshir', 1)
+    const req = indexedDB.open('tekshir', 2)
     req.onupgradeneeded = () => {
       const db = req.result
-      db.createObjectStore('lessons', { keyPath: 'key' })      // a pack's lesson: what the page loads, its page code
-      db.createObjectStore('audio')                            // key → Blob (the lesson's mp3)
-      db.createObjectStore('work', { keyPath: 'key' })         // key → the verified file as the page saved it
-      db.createObjectStore('prefs')
+      const make = (name, opts) => { if (!db.objectStoreNames.contains(name)) db.createObjectStore(name, opts) }
+      make('lessons', { keyPath: 'key' })      // a pack's lesson: what the page loads, its page code
+      make('audio')                            // key → Blob (the lesson's mp3)
+      make('work', { keyPath: 'key' })         // key → the verified file as the page saved it, and its send state
+      make('prefs')                            // the review page's settings (speed…): the only thing it is given
+      make('sync')                             // GitHub: config (with the token), phone id, packs seen — never to the frame
+      make('pending', { keyPath: 'key' })      // a lesson's newer pack from GitHub not taken yet (it asked, «Отмена»)
     }
     req.onsuccess = () => {
       const db = req.result
@@ -85,11 +93,12 @@ async function prefsAll() {
 
 // ---------- the list ----------
 
-const S = { lessons: [], work: new Map(), frame: null, group: null, busy: false }
+const S = { lessons: [], work: new Map(), pending: new Map(), frame: null, group: null, busy: false }
 
 async function load() {
   S.lessons = (await getAll('lessons')).sort((a, b) => a.course.localeCompare(b.course) || a.n - b.n)
   S.work = new Map((await getAll('work')).map((w) => [w.key, w]))
+  S.pending = new Map((await getAll('pending')).map((p) => [p.key, p]))
 }
 
 const unsent = (w) => !!w && (w.savedAt || 0) > (w.exportedAt || 0)
@@ -109,6 +118,8 @@ function renderList() {
     list.replaceChildren(...S.lessons.map((l) => {
       const w = S.work.get(l.key)
       const st = progress(l.entry.raw, l.entry.suggest, w?.ver ?? l.entry.verified)
+      const gh = sendLabel(w, { configured: configured(), online: navigator.onLine, error: G.error })
+      const gone = l.gh && G.branchKeys && !G.branchKeys.includes(l.key)
       return h('li', { class: 'lesson' },
         h('button', { type: 'button', class: 'open', onclick: () => openReview(l), 'aria-label': `Открыть урок ${l.n}: ${l.name}` },
           h('span', { class: 'n' }, l.n),
@@ -116,7 +127,10 @@ function renderList() {
             h('span', { class: 't' }, l.name),
             h('span', { class: 'sub' }, `проверено ${st.done} из ${st.segments}`,
               st.approved.text && h('span', { class: 'chip ok' }, 'текст проверен'),
-              unsent(w) ? h('span', { class: 'chip warn' }, 'не отправлено') : w?.exportedAt ? h('span', { class: 'chip' }, `отправлено ${when(w.exportedAt)}`) : null),
+              gh ? h('span', { class: `chip ${gh.cls} send` }, gh.text)
+                : unsent(w) ? h('span', { class: 'chip warn' }, 'не отправлено') : w?.exportedAt ? h('span', { class: 'chip' }, `отправлено ${when(w.exportedAt)}`) : null,
+              S.pending.has(l.key) && h('span', { class: 'chip warn' }, 'на Маке новее'),
+              gone && h('span', { class: 'chip' }, 'убран с Мака')),
             h('progress', { max: Math.max(1, st.segments), value: st.done, 'aria-hidden': 'true' }))),
         h('button', { type: 'button', class: 'del', onclick: () => remove(l), 'aria-label': `Удалить урок ${l.n} с телефона` }, 'Удалить'))
     }))
@@ -134,7 +148,7 @@ async function remove(l) {
     : `Удалить урок ${l.n} с телефона (файл урока и звук)?`
   if (!confirm(q)) return
   clearDownloads()
-  await tx(['lessons', 'audio', 'work'], 'readwrite', (a, b, c) => { a.delete(l.key); b.delete(l.key); c.delete(l.key) })
+  await tx(['lessons', 'audio', 'work', 'pending'], 'readwrite', (a, b, c, d) => { a.delete(l.key); b.delete(l.key); c.delete(l.key); d.delete(l.key) })
   await load()
   renderList()
   say(`Урок ${l.n} удалён.`)
@@ -142,50 +156,70 @@ async function remove(l) {
 
 // ---------- import ----------
 
+const permanent = (text) => Object.assign(new Error(text), { permanent: true })
+
+/** A pack's lessons into storage, by the rules of core.js importDecision (asking where it must). src: the file's
+ *  place on GitHub ({ path, sha }) or null for a file from Files. Returns { done: [lines], kept: [lesson keys
+ *  left as they were], later: [lesson keys not touched because they are open in the review] }. A pack that
+ *  cannot be used throws with .permanent. Callers hold S.busy (one import at a time, no lesson opened meanwhile). */
+async function importPack(pack, src, progressNote = say) {
+  const problem = packProblem(pack)
+  if (problem) throw permanent(problem)
+  const done = [], kept = [], later = []
+  for (const l of pack.lessons) {
+    const key = keyOf(pack.course, l.id)
+    if (S.group?.lessons.some((x) => x.key === key)) {     // open in the review: never replaced under it
+      later.push(key)
+      done.push(`урок ${l.lesson.n}: открыт — новый файл возьму, когда вы закроете урок`)
+      continue
+    }
+    const existing = await getOne('lessons', key), work = await getOne('work', key)
+    const what = importDecision(existing, work, pack, l, work ? await workHash(work.ver) : null)
+    if (what === 'same') {
+      if (src && !existing.gh) await tx('lessons', 'readwrite', (s) => s.put({ ...existing, gh: src }))
+      done.push(`урок ${l.lesson.n}: этот файл уже ${src ? 'на телефоне' : 'импортирован'}, работа на месте`)
+      continue
+    }
+    if (what === 'ask') {
+      const why = (existing.packMade || 0) > pack.made ? 'этот файл старее уже импортированного'
+        : unsent(work) ? 'на телефоне есть НЕ отправленная работа по нему'
+          : `работа по нему отправлена ${when(work.exportedAt)}, но в новом файле её нет (на Маке ещё не сделан course.sh unpack?)`
+      const from = src ? 'С Мака (GitHub) пришёл новый файл урока' : 'Урок'
+      if (!confirm(`${from} ${l.lesson.n} — урок уже есть, и ${why}.\n\nЗаменить урок новым файлом? Работа по нему на телефоне будет потеряна.\n\n«Отмена» — оставить как есть (сначала отправьте работу на Mac: ${src ? 'она уходит сама при интернете' : '«Отправить результат» и course.sh unpack'}).`)) {
+        if (src) await tx('pending', 'readwrite', (s) => s.put({ key, src, n: l.lesson.n, at: Date.now(), pack: { ...pack, lessons: [l] } }))
+        done.push(`урок ${l.lesson.n}: оставлен как был`)
+        kept.push(key)
+        continue
+      }
+    }
+    progressNote(`Урок ${l.lesson.n}: звук…`)
+    const bytes = decodeBase64(l.audio.base64)
+    if (bytes.length !== l.audio.bytes) throw permanent(`урок ${l.lesson.n}: звук повреждён (размер)`)
+    if (crypto.subtle && l.audio.sha256) {
+      const hex = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((b) => b.toString(16).padStart(2, '0')).join('')
+      if (hex !== l.audio.sha256) throw permanent(`урок ${l.lesson.n}: звук повреждён (контрольная сумма)`)
+    }
+    const blob = new Blob([bytes], { type: 'audio/mpeg' })
+    const { audio, ...entry } = l
+    const rec = {
+      key, course: pack.course, title: pack.title, lid: l.id, n: l.lesson.n, name: l.lesson.title, pack: pack.id,
+      packMade: pack.made, entry, page: pack.page, audioBytes: audio.bytes, importedAt: Date.now(), gh: src || null,
+    }
+    await tx(['lessons', 'audio', 'work', 'pending'], 'readwrite', (a, b, c, d) => { a.put(rec); b.put(blob, key); if (what !== 'new') c.delete(key); d.delete(key) })
+    done.push(`урок ${l.lesson.n} «${l.lesson.title}»: ${what === 'new' ? 'импортирован' : 'заменён новым'} (${mb(audio.bytes)})`)
+  }
+  return { done, kept, later }
+}
+
 async function importFile(file) {
-  if (S.busy) return
+  if (S.busy) return say('Сейчас импортируется урок с Мака — подождите несколько секунд и выберите файл снова.', 'warn')
   S.busy = true
   clearDownloads()
   say(`Читаю ${file.name} (${mb(file.size)})…`)
   try {
     let pack
     try { pack = JSON.parse(await file.text()) } catch { throw new Error('файл не читается как JSON: нужен файл из course.sh pack') }
-    const problem = packProblem(pack)
-    if (problem) throw new Error(problem)
-    const done = []
-    for (const l of pack.lessons) {
-      const key = keyOf(pack.course, l.id)
-      const existing = await getOne('lessons', key), work = await getOne('work', key)
-      const what = importDecision(existing, work, pack, l)
-      if (what === 'same') {
-        done.push(`урок ${l.lesson.n}: этот файл уже импортирован, работа на месте`)
-        continue
-      }
-      if (what === 'ask') {
-        const why = (existing.packMade || 0) > pack.made ? 'этот файл старее уже импортированного'
-          : unsent(work) ? 'на телефоне есть НЕ отправленная работа по нему'
-            : `работа по нему отправлена ${when(work.exportedAt)}, но в новом файле её нет (на Маке ещё не сделан course.sh unpack?)`
-        if (!confirm(`Урок ${l.lesson.n} уже есть, и ${why}.\n\nЗаменить урок новым файлом? Работа по нему на телефоне будет потеряна.\n\n«Отмена» — оставить как есть (сначала «Отправить результат» и course.sh unpack).`)) {
-          done.push(`урок ${l.lesson.n}: оставлен как был`)
-          continue
-        }
-      }
-      say(`Урок ${l.lesson.n}: звук…`)
-      const bytes = decodeBase64(l.audio.base64)
-      if (bytes.length !== l.audio.bytes) throw new Error(`урок ${l.lesson.n}: звук повреждён (размер)`)
-      if (crypto.subtle && l.audio.sha256) {
-        const hex = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((b) => b.toString(16).padStart(2, '0')).join('')
-        if (hex !== l.audio.sha256) throw new Error(`урок ${l.lesson.n}: звук повреждён (контрольная сумма)`)
-      }
-      const blob = new Blob([bytes], { type: 'audio/mpeg' })
-      const { audio, ...entry } = l
-      const rec = {
-        key, course: pack.course, title: pack.title, lid: l.id, n: l.lesson.n, name: l.lesson.title, pack: pack.id,
-        packMade: pack.made, entry, page: pack.page, audioBytes: audio.bytes, importedAt: Date.now(),
-      }
-      await tx(['lessons', 'audio', 'work'], 'readwrite', (a, b, c) => { a.put(rec); b.put(blob, key); if (what !== 'new') c.delete(key) })
-      done.push(`урок ${l.lesson.n} «${l.lesson.title}»: импортирован (${mb(audio.bytes)})`)
-    }
+    const { done } = await importPack(pack, null)
     await load()
     renderList()
     say('Готово: ' + done.join('; ') + '.', 'ok')
@@ -205,6 +239,8 @@ let seq = 0
 function post(msg, transfer = []) { S.frame?.contentWindow?.postMessage({ t: 'tekshir', ...msg }, '*', transfer) }
 
 async function openReview(l) {
+  if (S.busy) return say('Импортирую урок — подождите несколько секунд и откройте его снова.', 'warn')
+  if (S.frame) return
   const group = S.lessons.filter((x) => x.pack === l.pack)
   const prefs = Object.fromEntries(Object.entries(await prefsAll()).filter(([k, v]) => PREF_KEYS[k]?.test(String(v))))
   S.group = { pack: l.pack, course: l.course, lessons: group }
@@ -252,6 +288,7 @@ async function closeReview() {
   $('#home').hidden = false
   await load()
   renderList()
+  sync('auto')                                 // leaving a lesson: its work goes, newer lessons come
   return true
 }
 
@@ -278,11 +315,15 @@ window.addEventListener('message', async (e) => {
       reply(m.id, buf, [buf])
     } else if (m.type === 'save' && typeof m.id === 'number' && lesson) {
       if (!verShape(m.ver, lesson.entry)) return replyError(m.id, 'неверные данные урока')
-      const old = S.work.get(lesson.key)
-      const rec = { key: lesson.key, course: lesson.course, lid: lesson.lid, pack: lesson.pack, ver: m.ver, savedAt: Date.now(), exportedAt: old?.exportedAt || 0 }
-      await tx('work', 'readwrite', (s) => s.put(rec))
+      let rec
+      await tx('work', 'readwrite', async (s) => {   // what is stored now: its send state stays
+        const old = await reqP(s.get(lesson.key))
+        rec = { ...(old || {}), key: lesson.key, course: lesson.course, lid: lesson.lid, pack: lesson.pack, ver: m.ver, savedAt: Date.now(), exportedAt: old?.exportedAt || 0 }
+        s.put(rec)
+      })
       S.work.set(lesson.key, rec)
       reply(m.id, true)
+      sendSoon()
     } else if (m.type === 'pref' && PREF_KEYS[m.key]?.test(String(m.value))) {
       await tx('prefs', 'readwrite', (s) => s.put(String(m.value), m.key))
     }
@@ -308,12 +349,12 @@ async function exportResult() {
     const w = S.work.get(l.key)
     if (!w) continue
     if (!byCourse.has(l.course)) byCourse.set(l.course, [])
-    byCourse.get(l.course).push({ lesson: l, work: w })
+    byCourse.get(l.course).push({ lesson: l, work: w, hash: await workHash(w.ver) })
   }
   if (!byCourse.size) return say('Пока нечего отправлять.')
   const now = new Date()
   const files = [...byCourse].map(([course, items]) => new File(
-    [JSON.stringify(resultOf(course, items, now))], resultName(course, items.map((x) => x.lesson), now), { type: 'application/json' }))
+    [JSON.stringify(resultOf(course, items, now, G.phone))], resultName(course, items.map((x) => x.lesson), now), { type: 'application/json' }))
   const items = [...byCourse.values()].flat()
   const built = Date.now()
   // "sent": on what is in storage now, and only where nothing was saved after these files were made
@@ -351,6 +392,420 @@ async function exportResult() {
     return a
   }), sent)
   box.hidden = false
+}
+
+// ---------- GitHub: the author's private branch (obsidian: course.sh pocket) ----------
+// Only api.github.com (CORS), with the token as a Bearer header: the branch's packs/ are downloaded once each (by
+// their blob sha) and imported like a file; each lesson's work goes to results/<lesson>--<phone>.json when it changed
+// since the last send, and counts as sent only when GitHub answers with the file's sha. Nothing is lost on a
+// failure: the work stays here and is sent again.
+
+const G = { cfg: null, phone: null, seen: {}, branchKeys: null, running: false, again: null, error: null, okAt: 0,
+  progress: '', note: '', noteCls: '', timer: 0, retry: 0, done: 0, held: null, ctrls: new Set() }
+const SEEN_MAX = 200
+// No request may hang the sync (a captive or half-dead mobile network, a stale socket after the app was in the
+// background): each has a time limit, a download only while no bytes come (a slow 15 MB lesson still arrives).
+const REQ_MS = () => G.cfg?.timeout || 20_000
+const STALL_MS = () => (G.cfg?.timeout || 20_000) * 1.5
+const ABORTED = {
+  timeout: { code: 'slow', text: 'GitHub не отвечает, повторю через минуту' },
+  offline: { code: 'net', text: 'нет интернета' },
+  restart: { code: 'restart', text: 'начинаю заново' },
+}
+
+/** Stop every request in flight (the phone went offline, or «Обновить» restarts a sync that hangs). */
+function abortAll(why) {
+  for (const c of G.ctrls) c.abort(why)
+}
+
+class GhError extends Error {
+  constructor(p) { super(p.text); Object.assign(this, p) }
+}
+
+/** Lessons whose work changed since GitHub last confirmed it. */
+const unsentGh = () => S.lessons.filter((l) => { const w = S.work.get(l.key); return w && (w.savedAt || 0) > (w.ghSavedAt || 0) }).length
+const configured = () => !!(G.cfg?.token && repoOk(G.cfg.repo) && branchOk(G.cfg.branch))
+const syncPut = (key, value) => tx('sync', 'readwrite', (s) => s.put(value, key))
+const R = () => `/repos/${G.cfg.repo.split('/').map(encodeURIComponent).join('/')}`
+const enc = encodeURIComponent
+
+async function loadSync() {
+  const [cfg, phone, seen, branchKeys, last] = await tx('sync', 'readonly', (s) =>
+    Promise.all(['config', 'phone', 'seen', 'branchKeys', 'last'].map((k) => reqP(s.get(k)))))
+  G.cfg = { ...GH_DEFAULT, token: '', api: GH_API, ...(cfg || {}) }
+  G.seen = seen || {}
+  G.branchKeys = Array.isArray(branchKeys) ? branchKeys : null
+  G.okAt = last || 0
+  G.phone = phone
+  if (!G.phone) {
+    const rnd = crypto.getRandomValues(new Uint8Array(4))
+    G.phone = 'p' + [...rnd].map((b) => b.toString(16).padStart(2, '0')).join('')
+    await syncPut('phone', G.phone)
+  }
+  // tests only: ?api=http://127.0.0.1:<port> (anything else means GitHub's own); kept, and taken off the address
+  // so that the page opens offline from the precache
+  const q = new URLSearchParams(location.search)
+  if (q.has('api')) {
+    G.cfg.api = apiBase(q.get('api'))
+    const t = Number(q.get('timeout'))                // tests only, and only with a local API: shorter time limits
+    G.cfg.timeout = G.cfg.api !== GH_API && t >= 100 ? t : undefined
+    await syncPut('config', G.cfg)
+    history.replaceState(null, '', location.pathname)
+  }
+}
+
+/** A request to the API: what read(res, poke) makes of the answer (its JSON by default), or GhError (key, net,
+ *  slow, restart, auth, rate, nobranch, notfound, conflict, server). Within REQ_MS, or abortAll; read may call
+ *  poke() while bytes come: then only STALL_MS without any counts. */
+async function gh(path, { method = 'GET', body, accept = 'application/vnd.github+json', where = '' } = {}, read = (res) => res.json()) {
+  let headers
+  try {
+    headers = new Headers({ Accept: accept, Authorization: `Bearer ${G.cfg.token}`, 'X-GitHub-Api-Version': '2022-11-28', ...(body ? { 'Content-Type': 'application/json' } : {}) })
+  } catch {                                    // not a key a header can carry (an invisible character pasted with it)
+    throw new GhError({ code: 'key', text: 'в ключе лишние символы — впишите его заново' })
+  }
+  const c = new AbortController()
+  G.ctrls.add(c)
+  let timer = setTimeout(() => c.abort('timeout'), REQ_MS())
+  const poke = () => { clearTimeout(timer); timer = setTimeout(() => c.abort('timeout'), STALL_MS()) }
+  const lost = (text) => new GhError(c.signal.aborted ? ABORTED[c.signal.reason] || ABORTED.timeout : { code: 'net', text })
+  try {
+    let res
+    try {
+      res = await fetch(G.cfg.api + path, {
+        method, headers, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: c.signal,
+        body: body ? JSON.stringify(body) : undefined,
+      })
+    } catch {
+      throw lost('нет связи с GitHub')
+    }
+    if (!res.ok) {
+      let message = ''
+      try { message = String((await res.json())?.message || '') } catch { /* no JSON */ }
+      throw new GhError({ ...ghProblem(res.status, res.headers, message, where, G.cfg), status: res.status })
+    }
+    try {
+      return await read(res, poke)
+    } catch (e) {
+      if (e instanceof GhError || e?.permanent) throw e
+      throw lost('связь прервалась, повторю')
+    }
+  } finally {
+    clearTimeout(timer)
+    G.ctrls.delete(c)
+  }
+}
+
+async function branchInfo() {
+  try {
+    return await gh(`${R()}/branches/${enc(G.cfg.branch)}`, { where: 'branch' })
+  } catch (e) {
+    if (e.code === 'nobranch') await gh(R(), { where: 'repo' })     // a 404 here: the repository or the key's access
+    throw e
+  }
+}
+
+// ---------- sending the work ----------
+
+async function setWork(key, fn) {
+  await tx('work', 'readwrite', async (s) => {
+    const cur = await reqP(s.get(key))
+    if (cur) s.put(fn(cur))
+  })
+  const cur = await getOne('work', key)
+  if (cur) S.work.set(key, cur)
+}
+
+async function currentSha(path) {
+  try {
+    return (await gh(`${R()}/contents/${path}?ref=${enc(G.cfg.branch)}`, { where: 'file' })).sha || null
+  } catch (e) {
+    if (e.status === 404) return null
+    throw e
+  }
+}
+
+async function sendOne(l, w) {
+  const hash = await workHash(w.ver)
+  const bytes = new TextEncoder().encode(JSON.stringify(resultOf(l.course, [{ lesson: l, work: w, hash }], new Date(), G.phone)))
+  const path = resultPath(l.lid, G.phone)
+  const put = async () => {
+    const sha = await currentSha(path)
+    const body = { message: `tekshir: ${l.lid} с телефона`, content: encodeBase64(bytes), branch: G.cfg.branch, ...(sha ? { sha } : {}) }
+    return gh(`${R()}/contents/${path}`, { method: 'PUT', body, where: 'put' })
+  }
+  let out
+  try { out = await put() } catch (e) {
+    if (e.code !== 'conflict') throw e
+    out = await put()                          // the file changed meanwhile: its sha again, once
+  }
+  const want = await gitBlobSha(bytes)
+  if (out?.content?.sha !== want) throw new GhError({ code: 'server', text: 'GitHub не подтвердил файл, повторю' })
+  const t = Date.now()
+  await setWork(l.key, (cur) => ({
+    ...cur, ghSavedAt: Math.max(cur.ghSavedAt || 0, w.savedAt), ghSentAt: t, ghSha: out.content.sha, ghHash: hash, ghError: null,
+    exportedAt: (cur.savedAt || 0) <= w.savedAt ? Math.max(cur.exportedAt || 0, t) : cur.exportedAt,
+  }))
+}
+
+async function sendAll() {
+  for (const l of S.lessons) {
+    const w = S.work.get(l.key)
+    if (!w || (w.savedAt || 0) <= (w.ghSavedAt || 0)) continue
+    try {
+      await sendOne(l, w)
+    } catch (e) {
+      if (!(e instanceof GhError) || ['key', 'net', 'slow', 'restart', 'auth', 'rate', 'nobranch', 'notfound'].includes(e.code)) throw e
+      await setWork(l.key, (cur) => ({ ...cur, ghError: e.text }))       // this lesson only; the others go on
+    }
+  }
+}
+
+// ---------- receiving the lessons ----------
+
+async function download(e) {
+  const { parts, got } = await gh(`${R()}/git/blobs/${e.sha}`, { accept: 'application/vnd.github.raw', where: 'blob' }, async (res, poke) => {
+    const total = e.size || Number(res.headers.get('content-length')) || 0
+    const parts = []
+    let got = 0
+    poke()                                      // from here on: only a stall stops it
+    const reader = res.body.getReader()
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      poke()
+      parts.push(value)
+      got += value.length
+      G.progress = `Скачиваю урок с Мака: ${mb(got)}${total ? ` из ${mb(total)}` : ''}…`
+      renderProgress()
+    }
+    return { parts, got }
+  })
+  let bytes = new Uint8Array(got)
+  let at = 0
+  for (const p of parts) { bytes.set(p, at); at += p.length }
+  let data
+  try { data = JSON.parse(new TextDecoder().decode(bytes)) } catch { throw permanent('файл с GitHub не читается как JSON') }
+  if (data && typeof data === 'object' && data.encoding === 'base64' && typeof data.content === 'string' && !data.format) {
+    bytes = decodeBase64(data.content)           // the JSON form of the blob, if raw was not given
+    try { data = JSON.parse(new TextDecoder().decode(bytes)) } catch { throw permanent('файл с GitHub не читается как JSON') }
+  }
+  if (await gitBlobSha(bytes) !== e.sha) throw new GhError({ code: 'server', text: 'урок скачался не целиком, повторю' })
+  return data
+}
+
+/** A pack taken before is taken again only if a lesson of it is no longer on the phone (deleted here). */
+const stillHere = (seen) => seen.outcome === 'bad' || seen.keys.every((k) => S.lessons.some((l) => l.key === k) || S.pending.has(k))
+
+async function receive(br) {
+  const tree = await gh(`${R()}/git/trees/${enc(br.commit.commit.tree.sha)}?recursive=1`)
+  const packs = (tree.tree || []).filter((x) => x.type === 'blob' && isPackPath(x.path))
+  const keys = new Set()
+  const notes = []
+  for (const e of packs) {
+    let seen = G.seen[e.sha]
+    if (seen && !stillHere(seen)) seen = null
+    if (!seen) {
+      // downloaded once: kept in memory while it cannot be imported yet (a lesson opened meanwhile)
+      const pack = G.held?.sha === e.sha ? G.held.pack : await download(e)
+      if (S.frame || S.busy) {                         // never import under an open lesson or another import
+        G.held = { sha: e.sha, pack }
+        note('С Мака: ' + [...notes, 'скачан новый файл урока — возьму его, когда вы закроете урок'].join('; ') + '.', 'ok')
+        return                                         // taken after the lesson is closed (closeReview syncs)
+      }
+      G.held = null
+      let outcome
+      S.busy = true
+      try {
+        const r = await importPack(pack, { path: e.path, sha: e.sha }, (t) => { G.progress = t; renderProgress() })
+        outcome = r.later.length ? 'later' : r.kept.length ? 'kept' : 'imported'
+        notes.push(...r.done)
+      } catch (err) {
+        if (!err.permanent) throw err                 // storage: nothing kept, downloaded again next time
+        outcome = 'bad'
+        notes.push(`${e.path}: не импортирован — ${err.message}`)
+      } finally {
+        S.busy = false
+      }
+      if (outcome === 'later') {
+        G.held = { sha: e.sha, pack }
+        await load()
+        renderList()
+        note('С Мака: ' + notes.join('; ') + '.', 'ok')
+        return
+      }
+      seen = { path: e.path, keys: (pack?.lessons || []).filter((l) => l && typeof l.id === 'string').map((l) => keyOf(pack.course, l.id)), at: Date.now(), outcome }
+      G.seen[e.sha] = seen
+      const all = Object.entries(G.seen).sort((a, b) => b[1].at - a[1].at).slice(0, SEEN_MAX)
+      G.seen = Object.fromEntries(all)
+      await syncPut('seen', G.seen)
+      await load()
+      renderList()
+    }
+    for (const k of seen.keys) keys.add(k)
+  }
+  G.branchKeys = [...keys]
+  await syncPut('branchKeys', G.branchKeys)
+  if (notes.length) note('С Мака: ' + notes.join('; ') + '.', notes.some((n) => n.includes('не импортирован')) ? 'bad' : 'ok')
+}
+
+// ---------- when ----------
+
+/** One sync at a time; asked again while it runs, it runs once more after. why: auto (send, then receive unless a
+ *  lesson is open), send (only the work), check (the settings: says so when all is well). */
+async function sync(why = 'auto') {
+  if (!G.cfg) return
+  if (G.running) {
+    G.again = G.again === 'auto' || G.again === 'check' ? G.again : why
+    return
+  }
+  clearTimeout(G.timer)
+  if (!configured()) return renderSync()
+  if (!navigator.onLine) {
+    G.error = { code: 'net', text: 'нет интернета' }
+    renderSync()
+    return renderList()
+  }
+  G.running = true
+  G.error = null
+  if (why === 'check') note('')
+  renderSync()
+  try {
+    const br = await branchInfo()
+    await sendAll()
+    if (why !== 'send' && !S.frame) await receive(br)
+    G.okAt = Date.now()
+    await syncPut('last', G.okAt)
+    if (unsentGh()) {                            // one lesson refused (GitHub 5xx…): again in a while
+      clearTimeout(G.retry)
+      G.retry = setTimeout(() => sync('send'), 120_000)
+    }
+    if (why === 'check') {
+      note(`Ключ подходит: ${G.cfg.repo}, ветка ${G.cfg.branch}.` + (G.note && G.note.startsWith('С Мака') ? ' ' + G.note : ''), 'ok')
+      $('#gh-setup').open = false
+    }
+  } catch (e) {
+    G.error = e instanceof GhError ? { code: e.code, text: e.text, retryAt: e.retryAt } : { code: 'other', text: 'ошибка: ' + (e?.message || e) }
+    if (e?.code === 'restart') G.error = null    // «Обновить» stopped it: it runs again right away
+    if (e?.code === 'rate') {
+      clearTimeout(G.retry)
+      G.retry = setTimeout(() => sync('auto'), Math.min(Math.max(e.retryAt - Date.now(), 5000), 3600_000))
+    } else if (e?.code === 'slow') {
+      clearTimeout(G.retry)
+      G.retry = setTimeout(() => sync('auto'), 60_000)
+    }
+  } finally {
+    G.running = false
+    G.progress = ''
+    G.done++
+    renderSync()
+    renderList()
+    if (G.again) {
+      const next = G.again
+      G.again = null
+      sync(next)
+    }
+  }
+}
+
+/** After a save: the work goes a few seconds later (marks come in bursts). */
+function sendSoon() {
+  if (!configured()) return
+  clearTimeout(G.timer)
+  G.timer = setTimeout(() => sync('send'), 3000)
+}
+
+// ---------- its section ----------
+
+function note(text, cls = '') {
+  G.note = text
+  G.noteCls = cls
+  renderSync()
+}
+
+function renderProgress() {
+  const el = $('#gh-progress')
+  el.textContent = G.progress
+  el.hidden = !G.progress
+}
+
+function renderSync() {
+  if (!G.cfg) return
+  const el = $('#gh-state')
+  let text, cls
+  if (!configured()) [text, cls] = ['Не настроено: впишите ключ ниже — тогда уроки с Мака приходят сами, а отметки уходят сами.', 'warn']
+  else if (G.running) [text, cls] = ['Связываюсь с GitHub…', '']
+  else if (G.error?.code === 'net' || !navigator.onLine) [text, cls] = ['Нет интернета: уроки и отметки — когда он появится. Проверять можно и так.', 'warn']
+  else if (G.error) [text, cls] = [G.error.text[0].toUpperCase() + G.error.text.slice(1) + '.', 'bad']
+  else if (G.okAt && unsentGh()) [text, cls] = [`GitHub: уроки получены (${hhmm(G.okAt)}), но отметки не отправлены (уроков: ${unsentGh()}) — повторю.`, 'warn']
+  else if (G.okAt) [text, cls] = [`GitHub: всё получено и отправлено (${hhmm(G.okAt)}).`, 'ok']
+  else [text, cls] = ['GitHub: ещё не связывались.', '']
+  el.textContent = text
+  el.className = 'state ' + cls
+  renderProgress()
+  const n = $('#gh-note')
+  n.textContent = G.note
+  n.className = 'msg ' + G.noteCls
+  n.hidden = !G.note
+  $('#gh-sync').disabled = !configured()          // also while it runs: a tap restarts a sync that hangs
+  $('#gh-forget').disabled = !G.cfg.token
+  $('#gh-token').placeholder = G.cfg.token ? 'ключ сохранён на телефоне' : 'github_pat_…'
+  $('#gh-api').textContent = G.cfg.api === GH_API ? '' : `API: ${G.cfg.api} (проверка)`
+  $('#gh-api').hidden = G.cfg.api === GH_API
+  const box = $('#gh-pending')
+  box.replaceChildren(...[...S.pending.values()].map((p) => h('button', {
+    type: 'button', class: 'pending-take', onclick: () => takePending(p),
+  }, `Взять новый файл урока ${p.n} с Мака`)))
+  box.hidden = !S.pending.size
+  document.body.dataset.sync = G.running ? 'running' : 'idle'
+  document.body.dataset.syncs = String(G.done)          // syncs finished (for tests)
+}
+
+async function takePending(p) {
+  if (S.busy || G.running) return
+  S.busy = true
+  try {
+    const { done } = await importPack(p.pack, p.src)
+    note('С Мака: ' + done.join('; ') + '.', 'ok')
+  } catch (e) {
+    note('Не импортировано: ' + e.message, 'bad')
+  } finally {
+    S.busy = false
+    await load()
+    renderList()
+    renderSync()
+  }
+}
+
+async function saveSettings() {
+  const repo = $('#gh-repo').value.trim(), branch = $('#gh-branch').value.trim(), typed = $('#gh-token').value
+  if (!repoOk(repo)) return note('Репозиторий пишется как владелец/имя, например doossee/obsidian.', 'bad')
+  if (!branchOk(branch)) return note('Неверное имя ветки.', 'bad')
+  const { token, problem } = tokenOf(typed.trim() ? typed : G.cfg.token)
+  if (problem) return note(problem, 'bad')
+  G.cfg = { ...G.cfg, repo, branch, token }
+  await syncPut('config', G.cfg)
+  $('#gh-token').value = ''
+  await sync('check')
+}
+
+async function forgetToken() {
+  G.cfg = { ...G.cfg, token: '' }
+  await syncPut('config', G.cfg)
+  G.error = null
+  $('#gh-token').value = ''
+  $('#gh-setup').open = true
+  note('Ключ забыт на этом телефоне. Уроки и результаты — файлами, пока не впишете ключ снова (старый можно удалить на GitHub).')
+  renderList()
+}
+
+function initSync() {
+  $('#gh-repo').value = G.cfg.repo
+  $('#gh-branch').value = G.cfg.branch
+  $('#gh-setup').open = !configured()
+  renderSync()
+  renderList()
+  sync('auto')                                  // on open
 }
 
 // ---------- start ----------
@@ -395,8 +850,20 @@ $('#file').addEventListener('change', (e) => { const f = e.target.files?.[0]; if
 $('#export').addEventListener('click', exportResult)
 $('#back').addEventListener('click', closeReview)
 $('#bar-export').addEventListener('click', exportResult)
-document.addEventListener('visibilitychange', () => { if (document.hidden && S.frame) post({ type: 'flush', id: 0 }) })
+$('#gh-sync').addEventListener('click', () => {
+  if (!G.running) return sync('auto')
+  G.again = G.again === 'check' ? 'check' : 'auto'   // a sync that hangs: stopped, and started again
+  abortAll('restart')
+})
+$('#gh-check').addEventListener('click', saveSettings)
+$('#gh-forget').addEventListener('click', forgetToken)
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && S.frame) post({ type: 'flush', id: 0 })
+  if (!document.hidden) sync(S.frame ? 'send' : 'auto')
+})
+addEventListener('online', () => sync(S.frame ? 'send' : 'auto'))
+addEventListener('offline', () => { abortAll('offline'); renderSync(); renderList() })
 where()
-load().then(renderList, (e) => say('Хранилище недоступно: ' + e.message, 'bad'))
+load().then(renderList).then(loadSync).then(initSync, (e) => say('Хранилище недоступно: ' + e.message, 'bad'))
 offlineState()
 storageState()

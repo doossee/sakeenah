@@ -55,3 +55,18 @@ body.reviewing { overflow: hidden; padding: 0; }
 /* --note: the height of the bar's message (#bar-msg), which pushes the frame down rather than covering it */
 #frame { position: fixed; left: 0; right: 0; top: calc(var(--bar) + var(--note, 0px) + env(safe-area-inset-top)); bottom: env(safe-area-inset-bottom);
   width: 100%; height: calc(100dvh - var(--bar) - var(--note, 0px) - env(safe-area-inset-top) - env(safe-area-inset-bottom)); border: 0; background: #f6f6f4; }
+/* the GitHub section */
+.setup { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 4px; }
+.setup summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; color: var(--accent); }
+.setup[open] summary { margin-bottom: 6px; }
+.field { display: grid; gap: 4px; margin: 8px 0; font-size: 15px; font-weight: 600; }
+.field input { font: inherit; font-size: 16px; font-weight: 400; min-height: 44px; padding: 8px 10px; border: 1px solid #b9b9b5;
+  border-radius: 8px; background: #fff; color: var(--ink); width: 100%; }
+.howto { margin: 8px 0; padding-left: 22px; font-size: 15px; color: var(--muted); }
+.howto li { margin: 3px 0; }
+.howto b { color: var(--ink); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.pending { display: grid; gap: 8px; margin: 8px 0; }
+.chip.bad { background: #fdecea; color: var(--bad); font-weight: 600; }
+#gh-sync { margin-top: 4px; }
+.state.bad { color: var(--bad); background: #fdecea; padding: 8px 10px; border-radius: 8px; }
